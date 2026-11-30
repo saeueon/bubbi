@@ -1,0 +1,334 @@
+{
+const $=id=>document.getElementById(id);
+const out=$('out'),ctx=out.getContext('2d');
+const W=1080,H=1320,M=60,S=960,G=160,C=S/G;
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+const st={seed:Math.random()*1e9|0,pc:null,mask:null,dir:0,wind:null,isSample:true};
+let anim=0,dl=null,job=0;
+
+/* ---------- 난수 / 노이즈 ---------- */
+let rng=Math.random;
+function seedRng(a){a=a>>>0;rng=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let nseed=1;
+function hash(x,y){let h=(x*374761393+y*668265263+nseed*1442695)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295}
+function vnoise(x,y){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+  const a=hash(xi,yi),b=hash(xi+1,yi),c=hash(xi,yi+1),d=hash(xi+1,yi+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+const fbm=(x,y)=>vnoise(x,y)*.65+vnoise(x*2.1,y*2.1)*.35;
+
+/* ---------- 사진 ---------- */
+function samplePhoto(){ // 예시: 언덕 위 나무 한 그루
+  const c=mk(S,S),x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,S);g.addColorStop(0,'#9FB9D3');g.addColorStop(.62,'#DCE4EA');g.addColorStop(.63,'#8EA27A');g.addColorStop(1,'#5E7552');
+  x.fillStyle=g;x.fillRect(0,0,S,S);
+  x.fillStyle='#4E3C2B';x.beginPath();x.moveTo(S*.41,S*.88);x.lineTo(S*.47,S*.88);x.lineTo(S*.455,S*.5);x.lineTo(S*.425,S*.5);x.fill();
+  const blobs=[[.44,.40,.15],[.33,.46,.11],[.55,.46,.12],[.44,.27,.11],[.36,.33,.09],[.53,.33,.09]];
+  for(const [bx,by,r] of blobs){const rg=x.createRadialGradient(S*(bx-.03),S*(by-.04),2,S*bx,S*by,S*r);
+    rg.addColorStop(0,'#5F7F48');rg.addColorStop(1,'#33492A');x.fillStyle=rg;x.beginPath();x.arc(S*bx,S*by,S*r,0,7);x.fill()}
+  return c;
+}
+function cropPhoto(im){const c=mk(S,S),s=Math.min(im.width,im.height);
+  c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,S,S);return c}
+
+/* ---------- 대상 찾기 (U²-Net 경량 모델, 실패 시 색 대비 기반) ---------- */
+let sessP=null;
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+function session(){
+  if(!sessP)sessP=(async()=>{
+    await loadScript('ort/ort.wasm.min.js');
+    ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;
+    ort.env.wasm.wasmPaths=new URL('ort/',location.href).href;
+    await loadScript('models/u2netp.js');
+    const bin=atob(window.U2NETP_B64),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+    window.U2NETP_B64=null;
+    return ort.InferenceSession.create(bytes,{executionProviders:['wasm']});
+  })();
+  return sessP;
+}
+async function modelMask(pc){
+  const sess=await session(),R=320,c=mk(R,R),x=c.getContext('2d');x.drawImage(pc,0,0,R,R);
+  const d=x.getImageData(0,0,R,R).data,n=R*R,arr=new Float32Array(3*n);
+  let mx=1;for(let i=0;i<d.length;i++)if((i&3)!==3&&d[i]>mx)mx=d[i];
+  const mean=[.485,.456,.406],sd=[.229,.224,.225];
+  for(let i=0;i<n;i++)for(let k=0;k<3;k++)arr[k*n+i]=(d[i*4+k]/mx-mean[k])/sd[k];
+  const res=await sess.run({[sess.inputNames[0]]:new ort.Tensor('float32',arr,[1,3,R,R])});
+  const o=res[sess.outputNames[0]].data;let lo=1e9,hi=-1e9;
+  for(let i=0;i<n;i++){if(o[i]<lo)lo=o[i];if(o[i]>hi)hi=o[i]}
+  const m=new Float32Array(n);for(let i=0;i<n;i++)m[i]=(o[i]-lo)/((hi-lo)||1);
+  return {data:m,res:R};
+}
+function blur(a,n,r){const t=new Float32Array(n*n),o=new Float32Array(a);
+  for(let pass=0;pass<2;pass++){
+    for(let y=0;y<n;y++){let s=0;for(let x=-r;x<=r;x++)s+=o[y*n+clamp(x,0,n-1)];
+      for(let x=0;x<n;x++){t[y*n+x]=s/(2*r+1);s+=o[y*n+clamp(x+r+1,0,n-1)]-o[y*n+clamp(x-r,0,n-1)]}}
+    for(let x=0;x<n;x++){let s=0;for(let y=-r;y<=r;y++)s+=t[clamp(y,0,n-1)*n+x];
+      for(let y=0;y<n;y++){o[y*n+x]=s/(2*r+1);s+=t[clamp(y+r+1,0,n-1)*n+x]-t[clamp(y-r,0,n-1)*n+x]}}}
+  return o}
+function contrastMask(pc){ // 대체: 주변과 색이 다른 영역 + 중앙 가중
+  const c=mk(G,G),x=c.getContext('2d');x.drawImage(pc,0,0,G,G);const d=x.getImageData(0,0,G,G).data,n=G*G;
+  const ch=[0,1,2].map(k=>{const a=new Float32Array(n);for(let i=0;i<n;i++)a[i]=d[i*4+k];return a});
+  const mean=ch.map(a=>a.reduce((s,v)=>s+v,0)/n),bl=ch.map(a=>blur(a,G,2));
+  const sal=new Float32Array(n);let mx=0,avg=0;
+  for(let y=0;y<G;y++)for(let xx=0;xx<G;xx++){const i=y*G+xx,cw=Math.exp(-(((xx-G/2)**2+(y-G/2)**2)/(2*(G*.33)**2)));
+    let s=0;for(let k=0;k<3;k++)s+=(bl[k][i]-mean[k])**2;sal[i]=s*cw;if(sal[i]>mx)mx=sal[i];avg+=sal[i]}
+  avg/=n;const thr=avg*2;const m=new Float32Array(n);
+  for(let i=0;i<n;i++)m[i]=sstep(thr*.6,thr*1.5,sal[i]);
+  return {data:blur(m,G,1),res:G};
+}
+function valid(mk_){if(!mk_)return false;let s=0,mx=0;for(const v of mk_.data){s+=v;if(v>mx)mx=v}const mean=s/mk_.data.length;return mx>.45&&mean>.012&&mean<.9}
+function timeout(p,ms){return Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))])}
+async function detect(pc){
+  try{const m=await timeout(modelMask(pc),30000);if(valid(m))return m}catch(e){console.warn('model',e)}
+  const f=contrastMask(pc);return valid(f)?f:null;
+}
+function prepMask(mm){
+  const R=mm.res,raw=new Float32Array(G*G),f=R/G;
+  for(let y=0;y<G;y++)for(let x=0;x<G;x++){let s=0;for(let j=0;j<f;j++)for(let i=0;i<f;i++)s+=mm.data[(y*f+j)*R+x*f+i];raw[y*G+x]=s/(f*f)}
+  const m1=blur(raw,G,2),m2=blur(raw,G,10),gx=new Float32Array(G*G),gy=new Float32Array(G*G);
+  for(let y=0;y<G;y++)for(let x=0;x<G;x++){const i=y*G+x;
+    gx[i]=m2[y*G+clamp(x+1,0,G-1)]-m2[y*G+clamp(x-1,0,G-1)];gy[i]=m2[clamp(y+1,0,G-1)*G+x]-m2[clamp(y-1,0,G-1)*G+x]}
+  let sw=0,cx=0,cy=0;for(let y=0;y<G;y++)for(let x=0;x<G;x++){const w=raw[y*G+x]>.5?1:0;sw+=w;cx+=w*(x+.5)*C;cy+=w*(y+.5)*C}
+  if(sw<8)return null;cx/=sw;cy/=sw;let vx=0,vy=0;
+  for(let y=0;y<G;y++)for(let x=0;x<G;x++)if(raw[y*G+x]>.5){vx+=((x+.5)*C-cx)**2;vy+=((y+.5)*C-cy)**2}
+  const occ=mk(R,R),ox=occ.getContext('2d'),id=ox.createImageData(R,R);
+  for(let i=0;i<R*R;i++){id.data[i*4]=id.data[i*4+1]=id.data[i*4+2]=255;id.data[i*4+3]=255*sstep(.3,.65,mm.data[i])}
+  ox.putImageData(id,0,0);
+  const edge=[];for(let i=0;i<G*G;i++)if(m1[i]>.3&&m1[i]<.7)edge.push(i);
+  return {m1,m2,gx,gy,cx,cy,sx:Math.sqrt(vx/sw),sy:Math.sqrt(vy/sw),occ,edge};
+}
+function samp(a,x,y){const fx=clamp(x/C-.5,0,G-1.001),fy=clamp(y/C-.5,0,G-1.001),xi=fx|0,yi=fy|0,u=fx-xi,v=fy-yi,i=yi*G+xi;
+  return a[i]*(1-u)*(1-v)+a[i+1]*u*(1-v)+a[i+G]*(1-u)*v+a[i+G+1]*u*v}
+
+/* ---------- 바람 흐름장: 물체를 만나면 윤곽에 붙어 돌아 흐름 ---------- */
+function flow(x,y){
+  const a=st.dir+(fbm(x*.0021+7,y*.0021+7)-.5)*1.3;let vx=Math.cos(a),vy=Math.sin(a);const mk_=st.mask;
+  if(mk_){const k=sstep(.02,.3,samp(mk_.m2,x,y));
+    if(k>0){let gx=samp(mk_.gx,x,y),gy=samp(mk_.gy,x,y);const l=Math.hypot(gx,gy);
+      if(l>1e-5){gx/=l;gy/=l;let tx=-gy,ty=gx;if(tx*vx+ty*vy<0){tx=-tx;ty=-ty}
+        const m=samp(mk_.m2,x,y),att=clamp((.5-m)*1.6,-.8,.8);
+        const w0=Math.cos(st.dir),w1=Math.sin(st.dir);vx=vx*(1-k)+(tx+gx*att+w0*.55)*k;vy=vy*(1-k)+(ty+gy*att+w1*.55)*k}}}
+  const l=Math.hypot(vx,vy)||1;return[vx/l,vy/l];
+}
+function smooth(p,r){return p.map((_,i)=>{let sx=0,sy=0,c=0;for(let j=Math.max(0,i-r);j<=Math.min(p.length-1,i+r);j++){sx+=p[j][0];sy+=p[j][1];c++}return[sx/c,sy/c]})}
+function trace(x,y,steps,step=6){let p=[[x,y]];
+  for(let i=0;i<steps;i++){const [vx,vy]=flow(x,y);x+=vx*step;y+=vy*step;if(x<-260||y<-260||x>S+260||y>S+260)break;p.push([x,y]);
+    if(i>12){const q=p[p.length-13];if(Math.hypot(x-q[0],y-q[1])<step*5)break}}
+  return smooth(smooth(p,4),4)}
+
+/* ---------- 바람 결: 피그마 바람 이미지를 흐름 경로를 따라 휘어 그림 ---------- */
+const TEX={};
+const texReady=Promise.all(['w1','w2','w3','w5','w6'].map(n=>new Promise(r=>{const im=new Image();im.onload=()=>{TEX[n]=im;r()};im.onerror=()=>r();im.src='tex/'+n+'.png'})));
+/* WebGL로 경로를 따라 텍스처를 이음매 없이 휨 */
+let GL=null;
+function initGL(){
+  if(GL!==null)return GL;GL=false;
+  try{const cv=mk(S,S),gl=cv.getContext('webgl',{premultipliedAlpha:true,preserveDrawingBuffer:true,alpha:true,antialias:true});if(!gl)return GL;
+    const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);return o};
+    const pr=gl.createProgram();
+    gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 p;attribute vec3 q;varying vec3 v;void main(){v=q;gl_Position=vec4(p.x/480.0-1.0,1.0-p.y/480.0,0.0,1.0);}'));
+    gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 v;uniform sampler2D t;void main(){gl_FragColor=texture2D(t,v.xy)*v.z;}'));
+    gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return GL;
+    gl.useProgram(pr);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+    const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+    const lp=gl.getAttribLocation(pr,'p'),lq=gl.getAttribLocation(pr,'q');
+    gl.enableVertexAttribArray(lp);gl.enableVertexAttribArray(lq);
+    gl.vertexAttribPointer(lp,2,gl.FLOAT,false,20,0);gl.vertexAttribPointer(lq,3,gl.FLOAT,false,20,8);
+    const tex={};
+    for(const k in TEX){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,TEX[k]);
+      for(const [p_,v_] of [[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,p_,v_);
+      tex[k]=t}
+    GL={gl,cv,tex};
+  }catch(e){console.warn('webgl',e);GL=false}
+  return GL;
+}
+function stripVerts(s){ // 세그먼트별 [layer, 6정점] 목록
+  const tex=TEX[s.tex];const P=s.pts,n=P.length-1;if(!tex||n<8)return null;
+  const cum=[0];for(let k=1;k<=n;k++)cum.push(cum[k-1]+Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]));
+  const L=cum[n];if(L<80)return null;
+  const h=Math.min(L*tex.height/tex.width,s.h)/2;
+  const N=P.map((_,k)=>{const a=P[Math.max(0,k-3)],b=P[Math.min(n,k+3)];let nx=-(b[1]-a[1]),ny=b[0]-a[0];const l=Math.hypot(nx,ny)||1;return[nx/l,ny/l]});
+  // 급한 곡선에서는 리본 폭을 곡률 반경 이하로 줄여 안쪽이 겹치지 않게
+  let HW=P.map((_,k)=>{const i0=Math.max(0,k-4),i1=Math.min(n,k+4);
+    const a0=Math.atan2(P[Math.min(n,i0+1)][1]-P[i0][1],P[Math.min(n,i0+1)][0]-P[i0][0]),a1=Math.atan2(P[i1][1]-P[Math.max(0,i1-1)][1],P[i1][0]-P[Math.max(0,i1-1)][0]);
+    let da=Math.abs(a1-a0);if(da>Math.PI)da=2*Math.PI-da;const R=(cum[i1]-cum[i0])/(da||1e-3);return Math.min(h,R*.8)});
+  for(let it=0;it<3;it++)HW=HW.map((_,k)=>{let s_=0,c=0;for(let j=Math.max(0,k-5);j<=Math.min(n,k+5);j++){s_+=HW[j];c++}return Math.min(s_/c,HW[k]*1.6)});
+  const fv=s.flip?1:0,res={back:[],front:[]};
+  const V=k=>{const u=cum[k]/L,hk=HW[k];return[[P[k][0]+N[k][0]*hk,P[k][1]+N[k][1]*hk,u,fv,s.alpha],[P[k][0]-N[k][0]*hk,P[k][1]-N[k][1]*hk,u,1-fv,s.alpha]]};
+  let prev=V(0);
+  for(let k=0;k<n;k++){const cur=V(k+1),lay=s.depth?(s.depth[k]<0?'back':'front'):(s.layer==='back'?'back':'front');
+    res[lay].push(...prev[0],...prev[1],...cur[0],...prev[1],...cur[1],...cur[0]);prev=cur}
+  return res;
+}
+function renderStreamsGL(streams,back,front){
+  const g=initGL();if(!g)return false;const {gl,cv,tex}=g;
+  gl.viewport(0,0,S,S);
+  for(const lay of ['back','front']){
+    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+    for(const s of streams){const v=stripVerts(s);if(!v||!v[lay].length)continue;
+      gl.bindTexture(gl.TEXTURE_2D,tex[s.tex]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v[lay]),gl.DYNAMIC_DRAW);
+      gl.drawArrays(gl.TRIANGLES,0,v[lay].length/5)}
+    (lay==='back'?back:front).drawImage(cv,0,0);
+  }
+  return true;
+}
+function drawStream(s,back,front){ // WebGL이 없을 때의 대체 그리기
+  const tex=TEX[s.tex];const P=s.pts,n=P.length-1;if(!tex||n<8)return;
+  const cum=[0];for(let k=1;k<=n;k++)cum.push(cum[k-1]+Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]));
+  const L=cum[n];if(L<80)return;
+  const tw=tex.width,th=tex.height,h=Math.min(L*th/tw,s.h),ds=2;let k=0;
+  for(let d=0;d<L;d+=ds){while(k<n-1&&cum[k+1]<d)k++;
+    const f=(d-cum[k])/((cum[k+1]-cum[k])||1),x=P[k][0]+(P[k+1][0]-P[k][0])*f,y=P[k][1]+(P[k+1][1]-P[k][1])*f;
+    const a0=P[Math.max(0,k-3)],a1=P[Math.min(n,k+3)],ang=Math.atan2(a1[1]-a0[1],a1[0]-a0[0]);
+    const c=s.depth?(s.depth[k]<0?back:front):(s.layer==='back'?back:front);c.globalAlpha=s.alpha;
+    c.setTransform(Math.cos(ang),Math.sin(ang),-Math.sin(ang),Math.cos(ang),x,y);if(s.flip)c.scale(1,-1);
+    c.drawImage(tex,d/L*tw,0,Math.max(1,ds/L*tw),th,0,-h/2,ds,h)}
+  back.setTransform(1,0,0,1,0,0);front.setTransform(1,0,0,1,0,0);
+}
+function buildStreams(){
+  seedRng(st.seed);nseed=st.seed%9973;
+  st.dir=(rng()<.5?0:Math.PI)+(rng()-.5)*.9;
+  const wx=Math.cos(st.dir),wy=Math.sin(st.dir),px=-wy,py=wx,mk_=st.mask,out_=[];
+  const base=()=>({flip:rng()<.5});
+  const free=(cnt,wmin,wmax,alpha,layer)=>{for(let i=0;i<cnt;i++){const off=(rng()-.5)*S*.95;
+    const x=S/2-wx*S*.62+px*off,y=S/2-wy*S*.62+py*off;
+    out_.push({...base(),pts:trace(x,y,230),h:(wmin+rng()*(wmax-wmin))*3,alpha,layer,tex:['w5','w6','w2'][(rng()*3)|0]})}};
+  if(mk_){
+    // 1) 물체에 달라붙어 흐르는 바람: 바람을 맞는 쪽 윤곽에서 출발
+    const up=mk_.edge.filter(i=>{const nx=mk_.gx[i],ny=mk_.gy[i],l=Math.hypot(nx,ny)||1;return(nx*wx+ny*wy)/l>.25});
+    const upper=up.filter(i=>((i/G|0)+.5)*C<mk_.cy+mk_.sy*.2),pool=upper.length>15?upper:up.length>20?up:mk_.edge;
+    for(let i=0;i<2&&pool.length;i++){const e=pool[(rng()*pool.length)|0],ex=(e%G+.5)*C,ey=((e/G|0)+.5)*C,back_=70+rng()*130;
+      out_.push({...base(),pts:trace(ex-wx*back_,ey-wy*back_,170),h:150+rng()*90,alpha:.85,layer:'front',tex:['w2','w6','w3'][i%3]})}
+    // 2) 물체를 휘감는 바람: 앞은 보이고 뒤는 물체에 가려짐
+    const sg=wx>=0?1:-1,vdir=rng()<.5?1:-1,hy=clamp(mk_.sy*.6,40,S*.25);
+    const row=y=>{const r=clamp((y/C)|0,0,G-1);let l=-1,rr=-1;for(let x=0;x<G;x++)if(mk_.m1[r*G+x]>.45){if(l<0)l=x;rr=x}
+      return l<0?null:[(l+rr+1)/2*C,(rr-l+1)/2*C]};
+    const turns=.55+rng()*.35,u0=rng()*Math.PI*2,pts=[],depth=[];let pc_=mk_.cx,pr=clamp(mk_.sx*1.6,60,S*.42);
+    for(let j=0;j<=110;j++){const u=j/110,a=u0+sg*u*turns*Math.PI*2,y0=mk_.cy+vdir*(.5-u)*2*hy*.8,rw=row(y0);
+      if(rw){pc_+=(rw[0]-pc_)*.06;pr+=(clamp(rw[1]+30,60,S*.45)-pr)*.06}
+      const rn=pr*(1+(vnoise(u*3+9,4.2)-.5)*.35);pts.push([pc_+Math.cos(a)*rn,y0+Math.sin(a)*rn*.55]);depth.push(Math.sin(a))}
+    const last=pts[pts.length-1],tail=trace(last[0],last[1],80).slice(1);
+    for(const p of tail){pts.push(p);depth.push(1)}
+    out_.push({...base(),pts:smooth(pts,3),depth,h:140+rng()*70,alpha:.85,tex:rng()<.5?'w1':'w3'});
+    // 3) 뒤쪽을 지나는 옅은 바람
+    free(1,50,80,.7,'back');
+  }else free(3,60,100,.9,'back');
+  return out_;
+}
+function composeWind(){
+  const back=mk(S,S),front=mk(S,S);
+  for(const c of [back,front]){const x=c.getContext('2d');x.imageSmoothingQuality='high'}
+  const bx=back.getContext('2d'),fx=front.getContext('2d');
+  const streams=buildStreams();
+  if(!renderStreamsGL(streams,bx,fx))for(const s of streams)drawStream(s,bx,fx);
+  if(st.mask){bx.globalAlpha=1;bx.globalCompositeOperation='destination-out';bx.drawImage(st.mask.occ,0,0,S,S)}
+  const w=mk(S,S),wc=w.getContext('2d');wc.drawImage(back,0,0);wc.globalCompositeOperation='lighter';wc.drawImage(front,0,0);
+  // 은은한 빛 번짐: 축소 후 확대하여 흐리게
+  let src=w;const steps=[S/2,S/4,S/8,S/16];const glow=[];
+  for(const z of steps){const c=mk(z,z),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(src,0,0,z,z);glow.push(c);src=c}
+  wc.imageSmoothingQuality='high';
+  wc.globalAlpha=.22;wc.drawImage(glow[1],0,0,S,S);wc.globalAlpha=.18;wc.drawImage(glow[3],0,0,S,S);
+  return w;
+}
+
+/* ---------- 화면 ---------- */
+function drawFrame(){
+  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle='#FFFFFF';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#9A9A9A';ctx.font='500 26px Inter,"Noto Sans KR",sans-serif';ctx.textBaseline='middle';
+  ctx.textAlign='left';ctx.fillText('바람 · wind',M+4,H-130);
+  const d=new Date(),p=v=>String(v).padStart(2,'0');
+  ctx.textAlign='right';ctx.fillText(`${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())}`,W-M-4,H-130);
+  ctx.drawImage(st.pc,M,M);ctx.fillStyle='rgba(8,10,14,.32)';ctx.fillRect(M,M,S,S);
+}
+const tmp=mk(S,S),tc=tmp.getContext('2d');
+function drawWind(p){
+  if(!st.wind)return;
+  if(p>=1){ctx.drawImage(st.wind,M,M);return}
+  const wx=Math.cos(st.dir),wy=Math.sin(st.dir),R=S*.75,soft=260,e=-R-soft+(2*R+soft*2)*p;
+  tc.globalCompositeOperation='source-over';tc.clearRect(0,0,S,S);tc.drawImage(st.wind,0,0);
+  const g=tc.createLinearGradient(S/2+wx*(e-soft),S/2+wy*(e-soft),S/2+wx*e,S/2+wy*e);
+  g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(1,'rgba(0,0,0,0)');
+  tc.globalCompositeOperation='destination-in';tc.fillStyle=g;tc.fillRect(0,0,S,S);
+  ctx.drawImage(tmp,M,M);
+}
+function play(animate){
+  cancelAnimationFrame(anim);
+  if(!animate||matchMedia('(prefers-reduced-motion: reduce)').matches){drawFrame();drawWind(1);return}
+  const t0=performance.now(),dur=1800;
+  const tick=now=>{const t=Math.min(1,(now-t0)/dur);drawFrame();drawWind(1-Math.pow(1-t,2.4));if(t<1)anim=requestAnimationFrame(tick)};
+  anim=requestAnimationFrame(tick);
+}
+function blow(animate){st.wind=composeWind();st.windAt=0;play(animate)}
+const note=t=>{$('note').textContent=t};
+/* ---------- 현상: 까만 화면에서 서서히, 바람과 함께 떠오름 ---------- */
+let developing=false;
+function drawDev(p,now){
+  drawFrame();
+  if(st.wind)ctx.drawImage(st.wind,M,M);
+  ctx.save();ctx.beginPath();ctx.rect(M,M,S,S);ctx.clip();
+  const sat=1-sstep(.25,1,p);if(sat>0){ctx.globalCompositeOperation='saturation';ctx.globalAlpha=sat;ctx.fillStyle='#808080';ctx.fillRect(M,M,S,S)}
+  const warm=Math.sin(Math.PI*sstep(.2,1,p))*.18;if(warm>0){ctx.globalCompositeOperation='soft-light';ctx.globalAlpha=warm;ctx.fillStyle='#C8A070';ctx.fillRect(M,M,S,S)}
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1-sstep(.04,.9,p);ctx.fillStyle='#0E0E10';ctx.fillRect(M,M,S,S);
+  ctx.restore();ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+}
+function develop(){
+  cancelAnimationFrame(anim);developing=true;$('save').disabled=true;$('again').disabled=true;
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,dur=reduce?2500:8000;
+  let p=0,last=performance.now();
+  const tick=now=>{const dt=Math.min(64,now-last);last=now;
+    // 바람 합성이 끝나기 전에는 완전히 까만 상태로 대기 → 합성된 사진 전체가 함께 현상됨
+    if(st.wind)p=Math.min(1,p+dt/dur);
+    drawDev(p,now);
+    if(p<1)anim=requestAnimationFrame(tick);
+    else{developing=false;$('save').disabled=false;$('again').disabled=false;drawFrame();drawWind(1)}};
+  drawDev(0,last);anim=requestAnimationFrame(tick);
+}
+async function analyze(){
+  const my=++job;st.wind=null;st.mask=null;st.windAt=0;
+  eject();develop();note('현상 중…');
+  await new Promise(r=>setTimeout(r,60));
+  const m=await detect(st.pc);await texReady;if(my!==job)return;
+  st.mask=m?prepMask(m):null;
+  st.wind=composeWind();st.windAt=performance.now();
+  note(st.isSample?'예시 사진':(st.mask?'':'대상을 찾지 못해 바람만 지나갔어요.'));
+}
+function eject(){const p=$('print');p.classList.remove('eject');void p.offsetWidth;p.classList.add('eject')}
+
+$('shot').addEventListener('change',e=>{
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  const url=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{st.pc=cropPhoto(im);st.isSample=false;st.seed=Math.random()*1e9|0;URL.revokeObjectURL(url);analyze();$('status').textContent=''};
+  im.onerror=()=>{$('status').textContent='사진을 불러오지 못했어요. 다시 찍어 주세요.'};
+  im.src=url;e.target.value='';
+});
+document.querySelector('.lens').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('shot').click()}});
+$('again').onclick=()=>{if(!st.pc||developing)return;st.seed=Math.random()*1e9|0;blow(true)};
+
+/* ---------- 저장 ---------- */
+function stamp(){const d=new Date(),p=v=>String(v).padStart(2,'0');return`${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`}
+function fallback(){
+  // 일반 웹(예: GitHub Pages)에서는 바로 내려받기, 막히면 길게 눌러 저장 화면
+  if(window.top===window.self&&!/iPhone|iPad|Android/i.test(navigator.userAgent)){
+    try{const a=document.createElement('a');a.download=`wind-polaroid-${stamp()}.png`;a.href=out.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove();$('status').textContent='저장했어요.';return}catch(e){}}
+  $('sheetImg').src=out.toDataURL('image/png');$('sheet').classList.add('on')}
+$('save').onclick=()=>{
+  if(developing)return;cancelAnimationFrame(anim);drawFrame();drawWind(1);
+  out.toBlob(async blob=>{
+    if(!blob||!dl)return fallback();
+    try{await dl.save({filename:`wind-polaroid-${stamp()}.png`,data:blob});$('status').textContent='저장했어요.'}
+    catch(err){const c=err&&err.code;
+      if(c==='declined')$('status').textContent='저장을 취소했어요.';
+      else if(c==='rate_limited')$('status').textContent='잠시 후 다시 눌러 주세요.';
+      else fallback()}
+  },'image/png');
+};
+$('close').onclick=()=>$('sheet').classList.remove('on');
+
+/* ---------- 시작 ---------- */
+st.pc=samplePhoto();
+(document.fonts?document.fonts.ready:Promise.resolve()).then(analyze);
+if(window.claude&&window.claude.use)window.claude.use('downloads').then(n=>{dl=n}).catch(()=>{dl=null});
+}
