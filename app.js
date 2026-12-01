@@ -275,9 +275,9 @@ function drawDev(p,now){
   ctx.restore();ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
 }
 const actions=$('actions');
-function showActions(on){actions.classList.toggle('show',on)}
+function showActions(on,ready=true){actions.classList.toggle('show',on);$('save').disabled=!ready;$('save').textContent=ready?'저장하기':'현상 중…'}
 function develop(){
-  cancelAnimationFrame(anim);developing=true;showActions(false);
+  cancelAnimationFrame(anim);developing=true;showActions(true,false);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,dur=reduce?2500:8000;
   let p=0,last=performance.now();
   const tick=now=>{const dt=Math.min(64,now-last);last=now;
@@ -334,7 +334,7 @@ $('shot').addEventListener('change',e=>{
   im.src=url;e.target.value='';
 });
 $('retake').onclick=async()=>{
-  if(developing)return;job++;showActions(false);$('status').textContent='';
+  job++;cancelAnimationFrame(anim);developing=false;showActions(false);$('status').textContent='';
   await retract();$('lensLabel').hidden=false;note('렌즈를 눌러 Bubbi를 찾아보세요.');
   if(stream)video.play().catch(()=>{});
 };
@@ -368,7 +368,7 @@ async function start(){
 $('start').onclick=start;$('farrow').onclick=start;
 function showView(id){for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id===id);scrollTo(0,0)}
 function goHome(){
-  job++;cancelAnimationFrame(anim);developing=false;closeStream();
+  job++;cancelAnimationFrame(anim);developing=false;closeStream();showActions(false);
   showView('home');requestAnimationFrame(()=>requestAnimationFrame(scatter));
 }
 $('homeBtn').onclick=goHome;$('histHome').onclick=goHome;

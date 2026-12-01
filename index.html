@@ -95,8 +95,12 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 @keyframes eject{from{transform:translateY(-102%)}to{transform:translateY(0)}}
 @keyframes retract{from{transform:translateY(0)}to{transform:translateY(-102%)}}
 .note{font-size:13px;color:var(--mute);margin:14px 16px 0;text-align:center;min-height:20px}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .4s,transform .4s var(--ease)}
-.actions.show{opacity:1;transform:none;pointer-events:auto}
+.actions{position:fixed;left:50%;bottom:0;z-index:5;width:100%;max-width:440px;display:grid;grid-template-columns:1fr 1fr;gap:8px;
+  padding:16px 24px max(20px,env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(244,244,244,0),var(--bg) 30%);
+  transform:translate(-50%,110%);transition:transform .45s var(--ease);pointer-events:none}
+.actions.show{transform:translate(-50%,0);pointer-events:auto}
+.actions button:disabled{opacity:.45;cursor:default}
+#camera{padding-bottom:110px}
 .actions button{height:52px;border-radius:16px;border:1px solid var(--line);background:var(--body);color:var(--ink2);font-size:15px;font-weight:600}
 .actions .primary{background:#1C1C1C;color:#fff;border-color:#1C1C1C;font-weight:700}
 .status{min-height:20px;font-size:13px;color:var(--mute);text-align:center;margin:12px 0 0}
@@ -172,10 +176,6 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
     </section>
     <div class="tray empty" id="tray"><div class="print" id="print"><canvas id="out" width="1080" height="1320"></canvas></div></div>
     <p class="note" id="note">렌즈를 눌러 Bubbi를 찾아보세요.</p>
-    <div class="actions" id="actions">
-      <button id="retake">다시 찍기</button>
-      <button id="save" class="primary">저장하기</button>
-    </div>
     <p class="status" id="status" role="status"></p>
   </section>
 
@@ -191,6 +191,11 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
     <div class="empty" id="empty"><p>아직 찾은 Bubbi가 없어요.</p><button class="cta" id="histStart">촬영하기</button></div>
   </section>
 </main>
+
+<div class="actions" id="actions">
+  <button id="retake">다시 찍기</button>
+  <button id="save" class="primary">저장하기</button>
+</div>
 
 <div class="viewer" id="viewer" role="dialog" aria-label="Bubbi 사진">
   <button class="home-btn vclose" id="viewClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="#1C1C1C" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
