@@ -285,7 +285,7 @@ function develop(){
     if(st.wind)p=Math.min(1,p+dt/dur);
     drawDev(p,now);
     if(p<1)anim=requestAnimationFrame(tick);
-    else{developing=false;drawFrame();drawWind(1);showActions(true);addToGallery()}};
+    else{developing=false;drawFrame();drawWind(1);showActions(true);addToGallery();storeShot()}};
   drawDev(0,last);anim=requestAnimationFrame(tick);
 }
 async function analyze(){
@@ -341,8 +341,8 @@ $('retake').onclick=async()=>{
 
 /* ---------- 홈: 떠다니는 사진 → 폴더로 모이기 → 카메라 ---------- */
 const stage=$('stage'),cards=[...stage.querySelectorAll('.card')];
-const POCKET={x:160,y:236};
-function fitStage(){const w=Math.min(innerWidth,440)-24;document.documentElement.style.setProperty('--s',Math.min(1,w/420).toFixed(3))}
+const POCKET={x:160,y:276};
+function fitStage(){const w=Math.min(innerWidth,460)-12;document.documentElement.style.setProperty('--s',Math.min(1,w/468).toFixed(3))}
 addEventListener('resize',fitStage);fitStage();
 function gather(){
   stage.classList.add('gather');
@@ -360,56 +360,93 @@ async function start(){
   const btn=$('start');btn.disabled=true;$('startLabel').textContent='카메라를 여는 중…';$('farrow').classList.add('busy');
   gather();session().catch(()=>{}); // 대상 인식 모델도 미리 준비
   const [ok]=await Promise.all([openStream(),new Promise(r=>setTimeout(r,1700))]);
-  $('home').classList.remove('on');$('camera').classList.add('on');
+  showView('camera');
   tray.classList.add('empty');showActions(false);$('lensLabel').hidden=false;$('status').textContent='';
   note(ok?'렌즈를 눌러 Bubbi를 찾아보세요.':'렌즈를 누르면 카메라가 열려요.');
   btn.disabled=false;$('startLabel').textContent='촬영하기';$('farrow').classList.remove('busy');starting=false;
 }
 $('start').onclick=start;$('farrow').onclick=start;
-$('homeBtn').onclick=()=>{
+function showView(id){for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id===id);scrollTo(0,0)}
+function goHome(){
   job++;cancelAnimationFrame(anim);developing=false;closeStream();
-  $('camera').classList.remove('on');$('home').classList.add('on');
-  requestAnimationFrame(()=>requestAnimationFrame(scatter));
-};
-// 사진 5장이 카드 3장에 천천히 돌아가며 나타나고, 찍은 사진도 합류
-const pool=['home/p1.jpg','home/p2.jpg','home/p3.jpg','home/p4.jpg','home/p5.jpg'];
-let poolNext=3,cycleN=0;
+  showView('home');requestAnimationFrame(()=>requestAnimationFrame(scatter));
+}
+$('homeBtn').onclick=goHome;$('histHome').onclick=goHome;
+// 사진 6장이 떠다니고, 내가 찾은 Bubbi가 생기면 돌아가며 섞여 나타남
+const pool=['home/p4.jpg','home/p1.jpg','home/p2.jpg','home/p3.jpg','home/p6.jpg','home/p5.jpg'];
+let poolNext=0,cycleN=0;
 function swapImg(card,src){const img=card.querySelector('img');img.classList.add('fade');
   setTimeout(()=>{img.onload=()=>img.classList.remove('fade');img.src=src;if(img.complete)img.classList.remove('fade')},700)}
 setInterval(()=>{if(document.hidden||!$('home').classList.contains('on')||stage.classList.contains('gather'))return;
-  const order=[0,2,1],card=cards.find(k=>+k.dataset.i===order[cycleN++%3]);
   const shown=cards.map(k=>k.querySelector('img').getAttribute('src'));
-  for(let t=0;t<pool.length;t++){const src=pool[poolNext++%pool.length];if(!shown.includes(src)){swapImg(card,src);break}}
-},5500);
+  const fresh=pool.filter(p=>!shown.includes(p));if(!fresh.length)return;
+  const order=[2,1,3,0,4,5],card=cards.find(k=>+k.dataset.i===order[cycleN++%6]);
+  swapImg(card,fresh[poolNext++%fresh.length]);
+},5000);
+function thumbOf(canvas){const c=mk(400,500),x=c.getContext('2d');x.drawImage(canvas,M+S*.1,M,S*.8,S,0,0,400,500);return c.toDataURL('image/jpeg',.85)}
 function addToGallery(){
-  const c=mk(400,500),x=c.getContext('2d');x.drawImage(out,M+S*.1,M,S*.8,S,0,0,400,500);
-  const url=c.toDataURL('image/jpeg',.85);pool.unshift(url);if(pool.length>8)pool.pop();poolNext=0;
-  const card=cards.find(k=>+k.dataset.i===1);if(card)card.querySelector('img').src=url; // 가운데 카드에 방금 찾은 Bubbi
+  const url=thumbOf(out);pool.unshift(url);if(pool.length>12)pool.pop();
+  const card=cards.find(k=>+k.dataset.i===2);if(card)card.querySelector('img').src=url; // 가운데 카드에 방금 찾은 Bubbi
 }
+
+/* ---------- BUBBI 히스토리 (이 기기의 IndexedDB에 보관) ---------- */
+const DB=(()=>{let p=null;
+  const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('bubbi',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('shots',{keyPath:'id',autoIncrement:true});
+    r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+  const run=async(mode,fn)=>{const db=await open();return new Promise((res,rej)=>{const t=db.transaction('shots',mode),q=fn(t.objectStore('shots'));
+    t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})};
+  return{add:r=>run('readwrite',s=>s.add(r)),all:()=>run('readonly',s=>s.getAll()),del:id=>run('readwrite',s=>s.delete(id))}})();
+function storeShot(){
+  const thumb=thumbOf(out),found=!!st.mask;
+  out.toBlob(b=>{if(b)DB.add({blob:b,thumb,found,date:Date.now()}).catch(e=>console.warn('history',e))},'image/jpeg',.9);
+}
+const fmt=t=>{const d=new Date(t),p=v=>String(v).padStart(2,'0');return`${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
+let urls=[],viewing=null;
+async function renderHistory(){
+  urls.forEach(u=>URL.revokeObjectURL(u));urls=[];
+  let list=[];try{list=(await DB.all())||[]}catch(e){list=[]}
+  list.sort((a,b)=>b.date-a.date);
+  const grid=$('grid');grid.textContent='';
+  $('histCount').textContent=list.length?list.length+'장':'';
+  $('empty').classList.toggle('on',!list.length);
+  for(const r of list){const u=URL.createObjectURL(r.blob);urls.push(u);
+    const b=document.createElement('button');b.className='hitem';
+    const im=document.createElement('img');im.src=u;im.alt='찾은 Bubbi';im.loading='lazy';
+    const sp=document.createElement('span');sp.textContent=fmt(r.date);
+    b.append(im,sp);b.onclick=()=>openViewer(r,u);grid.appendChild(b)}
+}
+function openViewer(r,u){viewing=r;$('viewImg').src=u;$('viewDate').textContent=fmt(r.date);
+  const d=$('viewDel');d.classList.remove('armed');d.textContent='삭제';$('viewer').classList.add('on')}
+$('viewClose').onclick=()=>{$('viewer').classList.remove('on');viewing=null};
+$('viewDel').onclick=async()=>{const d=$('viewDel');
+  if(!d.classList.contains('armed')){d.classList.add('armed');d.textContent='한 번 더 누르면 삭제';return}
+  try{await DB.del(viewing.id)}catch(e){}
+  $('viewer').classList.remove('on');viewing=null;renderHistory()};
+$('viewSave').onclick=()=>{if(viewing)saveBlob(viewing.blob,`bubbi-${stamp()}.jpg`)};
+$('toHistory').onclick=()=>{showView('history');renderHistory()};
+$('histStart').onclick=()=>{showView('home');setTimeout(start,300)};
+// 지난 Bubbi들도 홈의 떠다니는 사진에 섞기
+DB.all().then(list=>{(list||[]).sort((a,b)=>b.date-a.date).slice(0,6).reverse().forEach(r=>{if(r.thumb)pool.unshift(r.thumb)})}).catch(()=>{});
 
 /* ---------- 저장 ---------- */
 function stamp(){const d=new Date(),p=v=>String(v).padStart(2,'0');return`${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`}
-function sheet(){$('sheetImg').src=out.toDataURL('image/png');$('sheet').classList.add('on')}
-async function fallback(blob){
-  const name=`bubbi-${stamp()}.png`;
+function sheet(src){$('sheetImg').src=src;$('sheet').classList.add('on')}
+async function saveBlob(blob,name){
+  if(dl){try{await dl.save({filename:name,data:blob});$('status').textContent='저장했어요.';return}
+    catch(err){const c=err&&err.code;if(c==='declined'){$('status').textContent='저장을 취소했어요.';return}
+      if(c==='rate_limited'){$('status').textContent='잠시 후 다시 눌러 주세요.';return}}}
+  const mobile=/iPhone|iPad|Android/i.test(navigator.userAgent);
   // 휴대폰: 공유 시트(사진에 저장) → 안 되면 길게 눌러 저장
-  try{const file=new File([blob],name,{type:'image/png'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})&&/iPhone|iPad|Android/i.test(navigator.userAgent)){await navigator.share({files:[file]});$('status').textContent='';return}}
+  try{const file=new File([blob],name,{type:blob.type||'image/png'});
+    if(mobile&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}}
   catch(e){if(e&&e.name==='AbortError')return}
-  if(window.top===window.self&&!/iPhone|iPad|Android/i.test(navigator.userAgent)){
+  if(window.top===window.self&&!mobile){
     try{const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(blob);document.body.appendChild(a);a.click();a.remove();$('status').textContent='저장했어요.';return}catch(e){}}
-  sheet()}
+  sheet(URL.createObjectURL(blob))}
 $('save').onclick=()=>{
   if(developing)return;cancelAnimationFrame(anim);drawFrame();drawWind(1);
-  out.toBlob(async blob=>{
-    if(!blob)return sheet();
-    if(!dl)return fallback(blob);
-    try{await dl.save({filename:`bubbi-${stamp()}.png`,data:blob});$('status').textContent='저장했어요.'}
-    catch(err){const c=err&&err.code;
-      if(c==='declined')$('status').textContent='저장을 취소했어요.';
-      else if(c==='rate_limited')$('status').textContent='잠시 후 다시 눌러 주세요.';
-      else fallback(blob)}
-  },'image/png');
+  out.toBlob(blob=>{if(!blob)return sheet(out.toDataURL('image/png'));saveBlob(blob,`bubbi-${stamp()}.png`)},'image/png');
 };
 $('close').onclick=()=>$('sheet').classList.remove('on');
 
