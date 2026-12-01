@@ -2,70 +2,102 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>바람 폴라로이드</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Find Bubbi</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
 /*
-VOICE: 조용하고 담백한 도구 — 여백 많고, 굵은 제목 하나.
-IDEA: 손에 쥔 즉석카메라. 렌즈를 누르면 사진이 슬롯에서 밀려 나오며 현상된다.
-PICTURE: CSS로 그린 흰 카메라 바디 + 그 아래로 나오는 폴라로이드 한 장.
-COLOUR and TYPE: 흰 바탕, #0A0A0A 잉크, 회색 #E5E5E5 선. Inter + Noto Sans KR.
-LAYOUT: 한 컬럼(최대 440px) — 제목, 카메라, 사진, 조절, 저장.
+VOICE: 조용하고 담백 — 넓은 여백, 굵은 타이틀 하나.
+IDEA: 반투명 유리 폴더 뒤로 '바람을 찍은' 폴라로이드들이 천천히 떠다닌다. 촬영하기 → 사진들이 폴더로 모이고 카메라가 열린다.
+PICTURE: CSS 유리 폴더 + 실제 바람 합성 사진 5장.
+COLOUR and TYPE: #F4F4F4 바탕, #2A2A2A 잉크, 흰 유리. Inter + Noto Sans KR.
+LAYOUT: 한 컬럼 — 폴더 무대, 타이틀, 연도 알약, 촬영하기.
 */
-:root{color-scheme:light dark;
-  --bg:light-dark(#FAFAFA,#111111);--ink:light-dark(#0A0A0A,#F5F5F5);
-  --mute:light-dark(#6B6B6B,#9A9A9A);--line:light-dark(#E5E5E5,#2A2A2A);
-  --body:light-dark(#FFFFFF,#1C1C1C);--soft:light-dark(#F5F5F5,#232323)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{--bg:#F4F4F4;--ink:#2A2A2A;--ink2:#0A0A0A;--mute:#7A7A7A;--line:#E3E3E3;--body:#FFFFFF;--soft:#F5F5F5;--s:1;
+  --ease:cubic-bezier(.65,0,.25,1)}
 *{box-sizing:border-box;min-width:0}
+html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-main{max-width:440px;margin:0 auto;padding:40px 24px 56px}
-h1{font-size:40px;line-height:1.05;font-weight:800;letter-spacing:-0.03em;margin:0 0 8px;text-wrap:balance}
-.lead{margin:0 0 32px;color:var(--mute);font-size:16px}
+main{position:relative;max-width:440px;min-height:100dvh;margin:0 auto;padding:max(24px,env(safe-area-inset-top)) 24px max(32px,env(safe-area-inset-bottom))}
+button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,.lens:focus-visible{outline:3px solid var(--ink2);outline-offset:3px}
+.view{display:none}
+.view.on{display:flex;flex-direction:column;animation:viewIn .5s var(--ease) both}
+@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
-/* 카메라 바디 */
-.cam{position:relative;background:var(--body);border:1px solid var(--line);border-radius:32px;padding:32px 24px 0;
+/* ---------- 홈 ---------- */
+#home{min-height:calc(100dvh - 56px);align-items:center;justify-content:center;gap:0}
+.stage-wrap{width:100%;height:calc(336px*var(--s));display:flex;justify-content:center}
+.stage{position:relative;width:320px;height:336px;flex:none;transform:scale(var(--s));transform-origin:top center}
+.gray{position:absolute;background:#E2E2E2;border-radius:15px}
+.fshadow{position:absolute;left:30px;top:296px;width:260px;height:46px;border-radius:50%;background:rgba(0,0,0,.16);filter:blur(18px)}
+.card{position:absolute;transform:rotate(var(--r));transition:transform .95s var(--ease),opacity .6s ease;will-change:transform}
+.card .in{width:100%;height:100%;padding:7px;background:#fff;border-radius:15px;box-shadow:0 10px 24px -8px rgba(0,0,0,.28),0 0 0 1px rgba(0,0,0,.03);
+  animation:bob var(--d,7s) ease-in-out var(--dl,0s) infinite alternate}
+.card img{display:block;width:100%;height:100%;object-fit:cover;border-radius:9px;background:#ddd;transition:opacity .7s ease}
+.card img.fade{opacity:0}
+@keyframes bob{0%{transform:translate(0,-7px) rotate(calc(var(--sw,3deg)*-1))}100%{transform:translate(0,7px) rotate(var(--sw,3deg))}}
+.stage.gather .card .in{animation-play-state:paused}
+.fglass{position:absolute;left:10px;top:160px;width:300px;height:166px;
+  clip-path:path('M0,18 Q0,0 18,0 L118,0 C134,0 140,5 147,16 L156,30 C162,37 167,39 178,39 L282,39 Q300,39 300,57 L300,148 Q300,166 282,166 L18,166 Q0,166 0,148 Z');
+  background:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.30) 55%,rgba(255,255,255,.74) 100%);
+  -webkit-backdrop-filter:blur(16px) saturate(120%);backdrop-filter:blur(16px) saturate(120%);transition:transform .5s var(--ease)}
+.fglass .edge{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.flabel{position:absolute;left:22px;top:15px;font:500 12px/1 Inter,sans-serif;color:#fff;letter-spacing:-0.01em;text-shadow:0 1px 3px rgba(0,0,0,.18)}
+.farrow{position:absolute;right:16px;bottom:16px;width:52px;height:52px;border-radius:50%;border:4px solid #fff;background:#2B2B2B;display:grid;place-items:center;padding:0;
+  box-shadow:0 6px 14px -6px rgba(0,0,0,.4)}
+.farrow svg{width:26px;height:26px}
+.farrow.busy svg{display:none}
+.farrow.busy::after{content:"";width:20px;height:20px;border-radius:50%;border:2.5px solid rgba(255,255,255,.3);border-top-color:#fff;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.stage.gather .fglass{animation:gulp .7s .95s var(--ease) both}
+@keyframes gulp{0%{transform:none}40%{transform:translateY(4px) scaleY(.97)}100%{transform:none}}
+.title{margin:22px 0 0;font:700 clamp(44px,14vw,60px)/1 Inter,sans-serif;letter-spacing:-0.02em;color:var(--ink);text-align:center}
+.pill{margin-top:16px;padding:6px 26px;border-radius:999px;background:#E6E6E6;color:#6E6E6E;font:500 15px/1.3 Inter,sans-serif}
+.cta{margin-top:36px;width:100%;max-width:320px;height:56px;border:0;border-radius:999px;background:#1C1C1C;color:#fff;font-weight:700;font-size:16px;
+  display:flex;align-items:center;justify-content:center;gap:10px;transition:opacity .3s,transform .15s}
+.cta:active{transform:scale(.98)}
+.cta:disabled{opacity:.55;cursor:default}
+.cta svg{width:18px;height:18px}
+
+/* ---------- 카메라 ---------- */
+#camera{gap:0;padding-top:4px}
+.topbar{height:44px;display:flex;align-items:center;margin-bottom:12px}
+.home-btn{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--body);display:grid;place-items:center;padding:0;box-shadow:0 2px 6px -3px rgba(0,0,0,.15)}
+.home-btn svg{width:18px;height:18px}
+.topbar .brand{margin-left:12px;font:700 15px/1 Inter,sans-serif;letter-spacing:-0.02em;color:var(--ink)}
+.cam{position:relative;background:var(--body);border:1px solid var(--line);border-radius:32px;padding:30px 24px 0;
   box-shadow:0 1px 0 rgba(0,0,0,.02),0 24px 48px -24px rgba(0,0,0,.18);z-index:2}
-.cam-top{display:flex;justify-content:space-between;align-items:center;height:32px}
-.vf{width:48px;height:32px;border-radius:8px;background:#0A0A0A;box-shadow:inset 0 0 0 4px #2B2B2B}
-.flash{width:64px;height:24px;border-radius:6px;background:linear-gradient(180deg,#F5F5F5,#DADADA);border:1px solid var(--line)}
-.lens{display:grid;place-items:center;width:168px;height:168px;margin:8px auto 16px;border-radius:50%;cursor:pointer;position:relative;
+.lens{display:grid;place-items:center;width:200px;height:200px;margin:0 auto 18px;border-radius:50%;cursor:pointer;position:relative;overflow:hidden;
   background:radial-gradient(circle at 50% 50%,#0A0A0A 0 30%,#1E1E1E 31% 46%,#0A0A0A 47% 60%,#2A2A2A 61% 63%,#111 64% 100%);
-  box-shadow:0 0 0 8px var(--soft),0 0 0 9px var(--line);transition:transform .15s}
-.lens::after{content:"";position:absolute;width:28px;height:18px;border-radius:50%;background:rgba(255,255,255,.22);top:44px;left:52px;transform:rotate(-30deg)}
+  box-shadow:0 0 0 9px var(--soft),0 0 0 10px var(--line);transition:transform .15s;isolation:isolate}
+.lens video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s}
+.lens.live video{opacity:1}
+.lens::before{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 10px rgba(10,10,10,.9),inset 0 0 0 14px rgba(40,40,40,.8),inset 0 0 30px rgba(0,0,0,.6);z-index:2;pointer-events:none}
+.lens::after{content:"";position:absolute;width:30px;height:20px;border-radius:50%;background:rgba(255,255,255,.22);top:46px;left:58px;transform:rotate(-30deg);z-index:3}
 .lens:active{transform:scale(.96)}
-.lens:focus-visible{outline:3px solid var(--ink);outline-offset:12px}
-.lens span{position:relative;z-index:1;color:#fff;font-size:13px;font-weight:500;opacity:.85}
+.lens span{position:absolute;bottom:30px;z-index:3;color:#fff;font-size:12px;font-weight:500;padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.35)}
+.lens .flash{position:absolute;inset:0;background:#fff;opacity:0;z-index:4;pointer-events:none}
+.lens .flash.go{animation:flash .45s ease-out}
+@keyframes flash{0%{opacity:.95}100%{opacity:0}}
 .slot{height:16px;margin:0 -24px;border-top:1px solid var(--line);background:var(--soft);border-radius:0 0 32px 32px;position:relative}
 .slot::before{content:"";position:absolute;left:32px;right:32px;top:6px;height:4px;border-radius:2px;background:#0A0A0A}
 input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-
-/* 사진 */
 .tray{position:relative;margin:-10px 16px 0;overflow:hidden;padding-bottom:24px;z-index:1}
-.print{background:#fff;padding:0;box-shadow:0 16px 32px -16px rgba(0,0,0,.28),0 0 0 1px rgba(0,0,0,.04);transform:translateY(0)}
+.tray.empty{height:0;padding:0}
+.print{background:#fff;box-shadow:0 16px 32px -16px rgba(0,0,0,.28),0 0 0 1px rgba(0,0,0,.04)}
 .print canvas{display:block;width:100%;height:auto}
 .print.eject{animation:eject 1.4s cubic-bezier(.3,.6,.2,1) both}
+.print.retract{animation:retract .6s var(--ease) both}
 @keyframes eject{from{transform:translateY(-102%)}to{transform:translateY(0)}}
-.note{font-size:13px;color:var(--mute);margin:-8px 16px 24px;text-align:center}
-
-/* 조절 */
-.panel{display:grid;gap:16px;padding:24px;border:1px solid var(--line);border-radius:24px;background:var(--body)}
-.row{display:grid;grid-template-columns:72px minmax(0,1fr) 40px;align-items:center;gap:12px}
-.row label{font-size:14px;font-weight:500}
-.row output{font-size:13px;color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
-input[type=range]{width:100%;height:44px;accent-color:#0A0A0A;margin:0}
-.seg{display:flex;gap:8px}
-.seg button{flex:1}
-button,.btn{font:inherit;font-size:15px;font-weight:500;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--body);color:var(--ink);cursor:pointer;padding:0 16px}
-button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-button:disabled{opacity:.4;cursor:default}
-button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
-.primary{background:#0A0A0A;color:#fff;border-color:#0A0A0A;font-weight:700}
-:root[data-theme=dark] .primary{background:#F5F5F5;color:#0A0A0A}
+@keyframes retract{from{transform:translateY(0)}to{transform:translateY(-102%)}}
+.note{font-size:13px;color:var(--mute);margin:14px 16px 0;text-align:center;min-height:20px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .4s,transform .4s var(--ease)}
+.actions.show{opacity:1;transform:none;pointer-events:auto}
+.actions button{height:52px;border-radius:16px;border:1px solid var(--line);background:var(--body);color:var(--ink2);font-size:15px;font-weight:600}
+.actions .primary{background:#1C1C1C;color:#fff;border-color:#1C1C1C;font-weight:700}
 .status{min-height:20px;font-size:13px;color:var(--mute);text-align:center;margin:12px 0 0}
 
 /* 저장 대체 화면 */
@@ -73,31 +105,53 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .sheet.on{display:flex}
 .sheet img{max-width:min(420px,100%);max-height:72vh;box-shadow:0 24px 48px rgba(0,0,0,.4)}
 .sheet p{color:#fff;margin:0;font-size:15px;text-align:center}
-.sheet button{background:#fff;color:#0A0A0A;border:0;min-width:160px}
-@media (prefers-reduced-motion:reduce){.print.eject{animation:none}}
-@media (min-width:720px){main{padding-top:64px}h1{font-size:48px}}
+.sheet button{height:48px;border-radius:14px;background:#fff;color:#0A0A0A;border:0;min-width:160px;font-weight:500}
+@media (prefers-reduced-motion:reduce){.card .in,.print.eject,.print.retract,.stage.gather .fglass{animation:none}.card{transition-duration:.01s}}
 </style>
 </head>
 <body>
 <main>
-  <h1>바람 폴라로이드</h1>
-  <p class="lead">렌즈를 눌러 찍어 보세요.</p>
-
-  <section class="cam" aria-label="카메라">
-    <label class="lens" for="shot" tabindex="0" role="button" aria-label="사진 찍기"><span>탭해서 촬영</span></label>
-    <input id="shot" type="file" accept="image/*" capture="environment">
-    <div class="slot"></div>
+  <!-- 홈 -->
+  <section class="view on" id="home" aria-label="홈">
+    <div class="stage-wrap">
+      <div class="stage" id="stage">
+        <div class="fshadow"></div>
+        <div class="gray" style="left:4px;top:35px;width:80px;height:150px"></div>
+        <div class="gray" style="left:250px;top:53px;width:66px;height:140px"></div>
+        <div class="card" data-i="0" style="left:-45px;top:64px;width:122px;height:196px;--r:-15deg;--d:7s;--dl:-1s"><div class="in"><img src="home/p1.jpg" alt=""></div></div>
+        <div class="card" data-i="2" style="left:231px;top:64px;width:122px;height:196px;--r:12deg;--d:7.8s;--dl:-3.5s"><div class="in"><img src="home/p3.jpg" alt=""></div></div>
+        <div class="card" data-i="1" style="left:76px;top:28px;width:168px;height:262px;--r:0deg;--d:6.5s;--dl:-2.5s;--sw:2deg"><div class="in"><img src="home/p2.jpg" alt=""></div></div>
+        <div class="fglass">
+          <svg class="edge" viewBox="0 0 300 166" aria-hidden="true"><path d="M0,18 Q0,0 18,0 L118,0 C134,0 140,5 147,16 L156,30 C162,37 167,39 178,39 L282,39 Q300,39 300,57 L300,148 Q300,166 282,166 L18,166 Q0,166 0,148 Z" fill="none" stroke="#fff" stroke-opacity=".95" stroke-width="3.5"/></svg>
+          <span class="flabel">*FINDBUBBI.</span>
+          <button class="farrow" id="farrow" aria-label="촬영하기"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <h1 class="title">FIND BUBBI</h1>
+    <span class="pill">2026</span>
+    <button class="cta" id="start"><span id="startLabel">촬영하기</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></button>
   </section>
 
-  <div class="tray"><div class="print" id="print"><canvas id="out" width="1080" height="1320"></canvas></div></div>
-  <p class="note" id="note">예시 사진</p>
-
-
-  <div class="actions">
-    <button id="again">다시 불기</button>
-    <button id="save" class="primary">저장</button>
-  </div>
-  <p class="status" id="status" role="status"></p>
+  <!-- 카메라 -->
+  <section class="view" id="camera" aria-label="카메라">
+    <div class="topbar">
+      <button class="home-btn" id="homeBtn" aria-label="홈으로"><svg viewBox="0 0 24 24" fill="none" stroke="#1C1C1C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></button>
+      <span class="brand">FIND BUBBI</span>
+    </div>
+    <section class="cam">
+      <div class="lens" id="lens" tabindex="0" role="button" aria-label="사진 찍기"><video id="video" playsinline muted autoplay></video><span id="lensLabel">탭해서 촬영</span><i class="flash" id="flash"></i></div>
+      <input id="shot" type="file" accept="image/*" capture="environment">
+      <div class="slot"></div>
+    </section>
+    <div class="tray empty" id="tray"><div class="print" id="print"><canvas id="out" width="1080" height="1320"></canvas></div></div>
+    <p class="note" id="note">렌즈를 눌러 Bubbi를 찾아보세요.</p>
+    <div class="actions" id="actions">
+      <button id="retake">다시 찍기</button>
+      <button id="save" class="primary">저장하기</button>
+    </div>
+    <p class="status" id="status" role="status"></p>
+  </section>
 </main>
 
 <div class="sheet" id="sheet" role="dialog" aria-label="이미지 저장">
