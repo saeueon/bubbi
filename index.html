@@ -31,8 +31,7 @@ button:focus-visible,.lens:focus-visible{outline:3px solid var(--ink2);outline-o
 #home{min-height:calc(100dvh - 56px);align-items:center;justify-content:center;gap:0}
 .stage-wrap{width:100%;height:calc(380px*var(--s));display:flex;justify-content:center}
 .stage{position:relative;width:320px;height:380px;flex:none;transform:scale(var(--s));transform-origin:top center}
-.gray{position:absolute;background:#E2E2E2;border-radius:15px;transition:opacity .5s ease .2s}
-.stage.gather .gray{opacity:0;transition-delay:0s}
+.gray{position:absolute;background:#E2E2E2;border-radius:15px}
 .fshadow{position:absolute;left:30px;top:336px;width:260px;height:46px;border-radius:50%;background:rgba(0,0,0,.16);filter:blur(18px)}
 .card{position:absolute;transform:rotate(var(--r));transition:transform .95s var(--ease),opacity .6s ease;will-change:transform}
 .card .in{width:100%;height:100%;padding:6px 6px 26px;background:#FDFDFD;border-radius:4px;box-shadow:0 10px 24px -8px rgba(0,0,0,.28),0 0 0 1px rgba(0,0,0,.03);
@@ -40,7 +39,7 @@ button:focus-visible,.lens:focus-visible{outline:3px solid var(--ink2);outline-o
 .card img{display:block;width:100%;height:100%;object-fit:cover;border-radius:1px;background:#ddd;transition:opacity .7s ease}
 .card img.fade{opacity:0}
 @keyframes bob{0%{transform:translate(0,-7px) rotate(calc(var(--sw,3deg)*-1))}100%{transform:translate(0,7px) rotate(var(--sw,3deg))}}
-.stage.gather .card .in{animation-play-state:paused}
+.stage.gather .card .in{animation:none}
 .fglass{position:absolute;left:10px;top:200px;width:300px;height:166px;
   clip-path:path('M0,18 Q0,0 18,0 L118,0 C134,0 140,5 147,16 L156,30 C162,37 167,39 178,39 L282,39 Q300,39 300,57 L300,148 Q300,166 282,166 L18,166 Q0,166 0,148 Z');
   background:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.30) 55%,rgba(255,255,255,.74) 100%);
@@ -145,12 +144,12 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
         <div class="fshadow"></div>
         <div class="gray" style="left:4px;top:75px;width:80px;height:150px"></div>
         <div class="gray" style="left:250px;top:93px;width:66px;height:140px"></div>
-        <div class="card" data-i="5" style="left:-40px;top:236px;width:100px;height:140px;--r:-27deg;--d:9s;--dl:-4s;--sw:4deg"><div class="in"><img src="home/p5.jpg" alt=""></div></div>
-        <div class="card" data-i="0" style="left:-58px;top:96px;width:112px;height:156px;--r:-20deg;--d:8.2s;--dl:-1s;--sw:3.5deg"><div class="in"><img src="home/p4.jpg" alt=""></div></div>
-        <div class="card" data-i="4" style="left:266px;top:100px;width:112px;height:156px;--r:19deg;--d:8.8s;--dl:-6s;--sw:3.5deg"><div class="in"><img src="home/p6.jpg" alt=""></div></div>
-        <div class="card" data-i="1" style="left:-2px;top:14px;width:124px;height:172px;--r:-9deg;--d:7s;--dl:-2s"><div class="in"><img src="home/p1.jpg" alt=""></div></div>
-        <div class="card" data-i="3" style="left:198px;top:18px;width:124px;height:172px;--r:10deg;--d:7.6s;--dl:-3.5s"><div class="in"><img src="home/p3.jpg" alt=""></div></div>
-        <div class="card" data-i="2" style="left:96px;top:-22px;width:128px;height:178px;--r:2deg;--d:6.5s;--dl:-2.5s;--sw:2deg"><div class="in"><img src="home/p2.jpg" alt=""></div></div>
+        <div class="card" data-i="0" style="left:-69px;top:95px;width:108px;height:150px;--r:-24deg;--d:8.4s;--dl:-1s;--sw:3.5deg"><div class="in"><img src="home/p4.jpg" alt=""></div></div>
+        <div class="card" data-i="5" style="left:281px;top:95px;width:108px;height:150px;--r:24deg;--d:8.8s;--dl:-5s;--sw:3.5deg"><div class="in"><img src="home/p6.jpg" alt=""></div></div>
+        <div class="card" data-i="1" style="left:-17px;top:38px;width:118px;height:164px;--r:-14deg;--d:7.4s;--dl:-2s;--sw:3deg"><div class="in"><img src="home/p1.jpg" alt=""></div></div>
+        <div class="card" data-i="4" style="left:219px;top:38px;width:118px;height:164px;--r:14deg;--d:7.8s;--dl:-4s;--sw:3deg"><div class="in"><img src="home/p3.jpg" alt=""></div></div>
+        <div class="card" data-i="2" style="left:58px;top:6px;width:124px;height:172px;--r:-5deg;--d:6.8s;--dl:-3s;--sw:2.5deg"><div class="in"><img src="home/p5.jpg" alt=""></div></div>
+        <div class="card" data-i="3" style="left:138px;top:6px;width:124px;height:172px;--r:5deg;--d:6.5s;--dl:-1.5s;--sw:2.5deg"><div class="in"><img src="home/p2.jpg" alt=""></div></div>
         <div class="fglass">
           <svg class="edge" viewBox="0 0 300 166" aria-hidden="true"><path d="M0,18 Q0,0 18,0 L118,0 C134,0 140,5 147,16 L156,30 C162,37 167,39 178,39 L282,39 Q300,39 300,57 L300,148 Q300,166 282,166 L18,166 Q0,166 0,148 Z" fill="none" stroke="#fff" stroke-opacity=".95" stroke-width="3.5"/></svg>
           <span class="flabel">Find BUBBI</span>

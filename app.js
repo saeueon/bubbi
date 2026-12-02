@@ -322,14 +322,17 @@ $('retake').onclick=async()=>{
 
 /* ---------- 홈: 떠다니는 사진 → 폴더로 모이기 → 카메라 ---------- */
 const stage=$('stage'),cards=[...stage.querySelectorAll('.card')];
-const POCKET={x:160,y:276};
-function fitStage(){const w=Math.min(innerWidth,460)-12;document.documentElement.style.setProperty('--s',Math.min(1,w/468).toFixed(3))}
+function fitStage(){const w=Math.min(innerWidth,460)-12;document.documentElement.style.setProperty('--s',Math.min(1,w/510).toFixed(3))}
 addEventListener('resize',fitStage);fitStage();
+// 모였을 때: 레퍼런스처럼 큰 사진 3장이 폴더 위로 부채꼴로 꽂힘 (카드 6장 → 자리 3개)
+const SLOTS={L:{x:16,y:202,w:122,h:196,r:-15},C:{x:160,y:199,w:168,h:262,r:0},R:{x:292,y:202,w:122,h:196,r:12}};
+const SLOT_OF={0:['L',-4],1:['L',0],2:['C',-3],3:['C',0],4:['R',0],5:['R',4]};
 function gather(){
   stage.classList.add('gather');
-  cards.forEach((c,i)=>{const cx=c.offsetLeft+c.offsetWidth/2,cy=c.offsetTop+c.offsetHeight/2;
-    c.style.transitionDelay=(i*70)+'ms';
-    c.style.transform=`translate(${POCKET.x-cx}px,${POCKET.y-cy}px) rotate(${(i%2?4:-4)}deg) scale(.42)`});
+  cards.forEach((c,i)=>{const [k,dr]=SLOT_OF[c.dataset.i],t=SLOTS[k];
+    const cx=c.offsetLeft+c.offsetWidth/2,cy=c.offsetTop+c.offsetHeight/2;
+    c.style.transitionDelay=(i*60)+'ms';
+    c.style.transform=`translate(${t.x-cx}px,${t.y-cy}px) rotate(${t.r+dr}deg) scale(${t.w/c.offsetWidth},${t.h/c.offsetHeight})`});
 }
 function scatter(){
   stage.classList.remove('gather');
@@ -354,20 +357,20 @@ function goHome(){
 }
 $('homeBtn').onclick=goHome;$('histHome').onclick=goHome;
 // 사진 6장이 떠다니고, 내가 찾은 Bubbi가 생기면 돌아가며 섞여 나타남
-const pool=['home/p4.jpg','home/p1.jpg','home/p2.jpg','home/p3.jpg','home/p6.jpg','home/p5.jpg'];
+const pool=['home/p4.jpg','home/p1.jpg','home/p5.jpg','home/p2.jpg','home/p3.jpg','home/p6.jpg'];
 let poolNext=0,cycleN=0;
 function swapImg(card,src){const img=card.querySelector('img');img.classList.add('fade');
   setTimeout(()=>{img.onload=()=>img.classList.remove('fade');img.src=src;if(img.complete)img.classList.remove('fade')},700)}
 setInterval(()=>{if(document.hidden||!$('home').classList.contains('on')||stage.classList.contains('gather'))return;
   const shown=cards.map(k=>k.querySelector('img').getAttribute('src'));
   const fresh=pool.filter(p=>!shown.includes(p));if(!fresh.length)return;
-  const order=[2,1,3,0,4,5],card=cards.find(k=>+k.dataset.i===order[cycleN++%6]);
+  const order=[3,2,1,4,0,5],card=cards.find(k=>+k.dataset.i===order[cycleN++%6]);
   swapImg(card,fresh[poolNext++%fresh.length]);
 },5000);
 function thumbOf(canvas){const c=mk(400,500),x=c.getContext('2d');x.drawImage(canvas,M+S*.1,M,S*.8,S,0,0,400,500);return c.toDataURL('image/jpeg',.85)}
 function addToGallery(){
   const url=thumbOf(out);pool.unshift(url);if(pool.length>12)pool.pop();
-  const card=cards.find(k=>+k.dataset.i===2);if(card)card.querySelector('img').src=url; // 가운데 카드에 방금 찾은 Bubbi
+  const card=cards.find(k=>+k.dataset.i===3);if(card)card.querySelector('img').src=url; // 가운데 카드에 방금 찾은 Bubbi
 }
 
 /* ---------- BUBBI 히스토리 (이 기기의 IndexedDB에 보관) ---------- */
