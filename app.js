@@ -322,10 +322,10 @@ $('retake').onclick=async()=>{
 
 /* ---------- 홈: 떠다니는 사진 → 폴더로 모이기 → 카메라 ---------- */
 const stage=$('stage'),cards=[...stage.querySelectorAll('.card')];
-function fitStage(){const w=Math.min(innerWidth,460)-12;document.documentElement.style.setProperty('--s',Math.min(1,w/510).toFixed(3))}
+function fitStage(){const w=Math.min(innerWidth,460)-12;document.documentElement.style.setProperty('--s',Math.min(1,w/550).toFixed(3))}
 addEventListener('resize',fitStage);fitStage();
 // 모였을 때: 레퍼런스처럼 큰 사진 3장이 폴더 위로 부채꼴로 꽂힘 (카드 6장 → 자리 3개)
-const SLOTS={L:{x:16,y:202,w:122,h:196,r:-15},C:{x:160,y:199,w:168,h:262,r:0},R:{x:292,y:202,w:122,h:196,r:12}};
+const SLOTS={L:{x:16,y:152,w:122,h:196,r:-15},C:{x:160,y:149,w:168,h:262,r:0},R:{x:292,y:152,w:122,h:196,r:12}};
 const SLOT_OF={0:['L',-4],1:['L',0],2:['C',-3],3:['C',0],4:['R',0],5:['R',4]};
 function gather(){
   stage.classList.add('gather');
