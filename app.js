@@ -303,27 +303,9 @@ function retract(){return new Promise(r=>{if(tray.classList.contains('empty'))re
   printEl.classList.remove('eject');void printEl.offsetWidth;printEl.classList.add('retract');
   setTimeout(()=>{tray.classList.add('empty');printEl.classList.remove('retract');r()},620)})}
 
-/* ---------- 카메라: 렌즈 안에 실시간 화면, 안 되면 기본 카메라 ---------- */
-const video=$('video'),lens=$('lens');let stream=null;
-async function openStream(){
-  if(stream)return true;
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return false;
-  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:1280}},audio:false});
-    video.srcObject=stream;await video.play().catch(()=>{});lens.classList.add('live');return true}
-  catch(e){console.warn('camera',e);stream=null;return false}
-}
-function closeStream(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;lens.classList.remove('live')}
-function captureFrame(){
-  const vw=video.videoWidth,vh=video.videoHeight;if(!vw||!vh)return null;
-  const s=Math.min(vw,vh),c=mk(S,S);c.getContext('2d').drawImage(video,(vw-s)/2,(vh-s)/2,s,s,0,0,S,S);return c}
-function shoot(){
-  if(developing)return;
-  if(stream&&lens.classList.contains('live')){
-    const c=captureFrame();if(!c){$('shot').click();return}
-    $('flash').classList.remove('go');void $('flash').offsetWidth;$('flash').classList.add('go');
-    video.pause();st.pc=c;st.seed=Math.random()*1e9|0;$('lensLabel').hidden=true;$('status').textContent='';analyze();
-  }else $('shot').click();
-}
+/* ---------- 카메라: 렌즈를 누르면 폰 기본 카메라가 열림 ---------- */
+const lens=$('lens');
+function shoot(){if(developing)return;$('shot').click()}
 lens.addEventListener('click',()=>{if(!tray.classList.contains('empty'))return;shoot()});
 lens.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();lens.click()}});
 $('shot').addEventListener('change',e=>{
@@ -336,7 +318,6 @@ $('shot').addEventListener('change',e=>{
 $('retake').onclick=async()=>{
   job++;cancelAnimationFrame(anim);developing=false;showActions(false);$('status').textContent='';
   await retract();$('lensLabel').hidden=false;note('렌즈를 눌러 Bubbi를 찾아보세요.');
-  if(stream)video.play().catch(()=>{});
 };
 
 /* ---------- 홈: 떠다니는 사진 → 폴더로 모이기 → 카메라 ---------- */
@@ -357,18 +338,18 @@ function scatter(){
 let starting=false;
 async function start(){
   if(starting)return;starting=true;
-  const btn=$('start');btn.disabled=true;$('startLabel').textContent='카메라를 여는 중…';$('farrow').classList.add('busy');
+  const btn=$('start');btn.disabled=true;$('startLabel').textContent='준비 중…';$('farrow').classList.add('busy');
   gather();session().catch(()=>{}); // 대상 인식 모델도 미리 준비
-  const [ok]=await Promise.all([openStream(),new Promise(r=>setTimeout(r,1700))]);
+  await new Promise(r=>setTimeout(r,1700));
   showView('camera');
   tray.classList.add('empty');showActions(false);$('lensLabel').hidden=false;$('status').textContent='';
-  note(ok?'렌즈를 눌러 Bubbi를 찾아보세요.':'렌즈를 누르면 카메라가 열려요.');
+  note('렌즈를 눌러 Bubbi를 찾아보세요.');
   btn.disabled=false;$('startLabel').textContent='촬영하기';$('farrow').classList.remove('busy');starting=false;
 }
 $('start').onclick=start;$('farrow').onclick=start;
 function showView(id){for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id===id);scrollTo(0,0)}
 function goHome(){
-  job++;cancelAnimationFrame(anim);developing=false;closeStream();showActions(false);
+  job++;cancelAnimationFrame(anim);developing=false;showActions(false);
   showView('home');requestAnimationFrame(()=>requestAnimationFrame(scatter));
 }
 $('homeBtn').onclick=goHome;$('histHome').onclick=goHome;

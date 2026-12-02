@@ -79,7 +79,7 @@ button:focus-visible,.lens:focus-visible{outline:3px solid var(--ink2);outline-o
 .lens::before{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 10px rgba(10,10,10,.9),inset 0 0 0 14px rgba(40,40,40,.8),inset 0 0 30px rgba(0,0,0,.6);z-index:2;pointer-events:none}
 .lens::after{content:"";position:absolute;width:30px;height:20px;border-radius:50%;background:rgba(255,255,255,.22);top:46px;left:58px;transform:rotate(-30deg);z-index:3}
 .lens:active{transform:scale(.96)}
-.lens span{position:absolute;bottom:30px;z-index:3;color:#fff;font-size:12px;font-weight:500;padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.35)}
+.lens span{position:absolute;bottom:auto;z-index:3;color:#fff;font-size:12px;font-weight:500;padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.35)}
 .lens .flash{position:absolute;inset:0;background:#fff;opacity:0;z-index:4;pointer-events:none}
 .lens .flash.go{animation:flash .45s ease-out}
 @keyframes flash{0%{opacity:.95}100%{opacity:0}}
@@ -170,7 +170,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
       <span class="brand">나만의 바람 찾기</span>
     </div>
     <section class="cam">
-      <div class="lens" id="lens" tabindex="0" role="button" aria-label="사진 찍기"><video id="video" playsinline muted autoplay></video><span id="lensLabel">탭해서 촬영</span><i class="flash" id="flash"></i></div>
+      <div class="lens" id="lens" tabindex="0" role="button" aria-label="사진 찍기"><span id="lensLabel">탭해서 촬영</span></div>
       <input id="shot" type="file" accept="image/*" capture="environment">
       <div class="slot"></div>
     </section>
