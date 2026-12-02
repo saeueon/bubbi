@@ -305,17 +305,27 @@ function retract(){return new Promise(r=>{if(tray.classList.contains('empty'))re
 
 /* ---------- 카메라: 렌즈를 누르면 폰 기본 카메라가 열림 ---------- */
 const lens=$('lens');
-function shoot(){if(developing)return;$('shot').click()}
+function shoot(){if(developing)return;openCamera()}
 lens.addEventListener('click',()=>{if(!tray.classList.contains('empty'))return;shoot()});
 lens.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();lens.click()}});
 $('shot').addEventListener('change',e=>{
   const f=e.target.files&&e.target.files[0];if(!f)return;
   const url=URL.createObjectURL(f),im=new Image();
-  im.onload=()=>{st.pc=cropPhoto(im);st.seed=Math.random()*1e9|0;URL.revokeObjectURL(url);$('lensLabel').hidden=true;analyze();$('status').textContent=''};
+  picking=false;
+  im.onload=()=>{st.pc=cropPhoto(im);st.seed=Math.random()*1e9|0;URL.revokeObjectURL(url);
+    if(!$('camera').classList.contains('on'))enterCamera();
+    $('lensLabel').hidden=true;analyze();$('status').textContent=''};
   im.onerror=()=>{$('status').textContent='사진을 불러오지 못했어요. 다시 찍어 주세요.'};
   im.src=url;e.target.value='';
 });
+// 카메라를 열었다가 그냥 닫은 경우: 홈이면 사진들을 다시 펼침
+let picking=false;
+function pickCancelled(){if(!picking)return;picking=false;if($('home').classList.contains('on')){resetStart();scatter()}}
+$('shot').addEventListener('cancel',pickCancelled);
+addEventListener('focus',()=>{if(picking)setTimeout(()=>{if(picking&&!($('shot').files&&$('shot').files.length))pickCancelled()},1500)});
+function openCamera(){picking=true;$('shot').value='';$('shot').click()}
 $('retake').onclick=async()=>{
+  openCamera(); // 다시 찍기도 바로 휴대폰 카메라
   job++;cancelAnimationFrame(anim);developing=false;showActions(false);$('status').textContent='';
   await retract();$('lensLabel').hidden=false;note('렌즈를 눌러 Bubbi를 찾아보세요.');
 };
@@ -357,15 +367,14 @@ function step(){
 }
 setInterval(step,3400);
 let starting=false;
-async function start(){
+function resetStart(){$('start').disabled=false;$('startLabel').textContent='촬영하기';$('farrow').classList.remove('busy');starting=false}
+function enterCamera(){showView('camera');tray.classList.add('empty');showActions(false);$('lensLabel').hidden=false;$('status').textContent='';
+  note('렌즈를 눌러 Bubbi를 찾아보세요.');resetStart()}
+function start(){
   if(starting)return;starting=true;
-  const btn=$('start');btn.disabled=true;$('startLabel').textContent='준비 중…';$('farrow').classList.add('busy');
+  openCamera(); // 누르는 즉시 휴대폰 카메라 (사진들은 뒤에서 폴더로 모임)
+  $('start').disabled=true;$('startLabel').textContent='카메라 여는 중…';$('farrow').classList.add('busy');
   gather();session().catch(()=>{}); // 대상 인식 모델도 미리 준비
-  await new Promise(r=>setTimeout(r,1700));
-  showView('camera');
-  tray.classList.add('empty');showActions(false);$('lensLabel').hidden=false;$('status').textContent='';
-  note('렌즈를 눌러 Bubbi를 찾아보세요.');
-  btn.disabled=false;$('startLabel').textContent='촬영하기';$('farrow').classList.remove('busy');starting=false;
 }
 $('start').onclick=start;$('farrow').onclick=start;
 function showView(id){for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id===id);scrollTo(0,0)}
@@ -419,7 +428,7 @@ $('viewDel').onclick=async()=>{const d=$('viewDel');
   $('viewer').classList.remove('on');viewing=null;renderHistory()};
 $('viewSave').onclick=()=>{if(viewing)saveBlob(viewing.blob,`bubbi-${stamp()}.jpg`)};
 $('toHistory').onclick=()=>{showView('history');renderHistory()};
-$('histStart').onclick=()=>{showView('home');setTimeout(start,300)};
+$('histStart').onclick=()=>{showView('home');start()};
 // 지난 Bubbi들도 홈의 떠다니는 사진에 섞기
 DB.all().then(list=>{(list||[]).sort((a,b)=>b.date-a.date).slice(0,6).reverse().forEach(r=>{if(r.thumb)pool.unshift(r.thumb)})}).catch(()=>{});
 
