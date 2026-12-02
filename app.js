@@ -324,39 +324,38 @@ $('retake').onclick=async()=>{
 const stage=$('stage'),cards=[...stage.querySelectorAll('.card')];
 function fitStage(){const w=Math.min(innerWidth,460)-12;document.documentElement.style.setProperty('--s',Math.min(1,w/550).toFixed(3))}
 addEventListener('resize',fitStage);fitStage();
-// 부채꼴 자리 6개 (왼쪽→오른쪽). 사진은 이 자리를 따라 천천히 왼쪽으로 넘어감
-const FAN=[{x:-50,y:165,s:.835,r:-26,z:1},{x:30,y:125,s:.933,r:-16,z:2},{x:112,y:100,s:1,r:-6,z:3},
-           {x:208,y:100,s:1,r:6,z:4},{x:290,y:125,s:.933,r:16,z:2},{x:370,y:165,s:.835,r:26,z:1}];
-const CW=120,CH=166;let slotOf=cards.map((_,k)=>k);
+// 부채꼴 자리 (Figma 배치 기준). -1과 6은 화면 밖 대기 자리 — 사진은 오른쪽으로 천천히 돌며 새 사진이 왼쪽에서 들어옴
+const FAN={'-1':{x:-262,y:262,s:.9,r:-36,z:0,o:0},0:{x:-150,y:206,s:1,r:-26,z:1},1:{x:-31,y:158,s:1.12,r:-16,z:2},2:{x:91,y:128,s:1.2,r:-6,z:3},
+           3:{x:229,y:128,s:1.2,r:6,z:4},4:{x:351,y:158,s:1.12,r:16,z:3},5:{x:470,y:206,s:1,r:26,z:2},6:{x:582,y:262,s:.9,r:36,z:1,o:0}};
+const CW=120,CH=166;let slotOf=cards.map((_,k)=>k<6?k:-1);
 const fanT=k=>{const f=FAN[k];return`translate(${f.x-CW/2}px,${f.y-CH/2}px) rotate(${f.r}deg) scale(${f.s})`};
-function place(){cards.forEach((c,i)=>{c.style.transitionDelay='0ms';c.style.transform=fanT(slotOf[i]);c.style.zIndex=FAN[slotOf[i]].z})}
-place();
-// 모였을 때: 레퍼런스처럼 큰 사진 3장이 폴더 위로 부채꼴로 꽂힘 (자리 6개 → 3개)
+function setSlot(c,k,animate=true){if(!animate)c.style.transition='none';c.style.transitionDelay='0ms';c.style.transform=fanT(k);c.style.zIndex=FAN[k].z;
+  c.classList.toggle('off',FAN[k].o===0);if(!animate){void c.offsetWidth;c.style.transition=''}}
+cards.forEach((c,i)=>setSlot(c,slotOf[i],false));
+// 모였을 때: 큰 사진 3장이 폴더 위로 부채꼴로 꽂힘
 const SLOTS={L:{x:16,y:152,w:122,h:196,r:-15},C:{x:160,y:149,w:168,h:262,r:0},R:{x:292,y:152,w:122,h:196,r:12}};
-const GATHER=[['L',-4],['L',0],['C',-3],['C',0],['R',0],['R',4]];
+const GATHER={'-1':['L',-6],0:['L',-4],1:['L',0],2:['C',-3],3:['C',0],4:['R',0],5:['R',4],6:['R',6]};
 function gather(){
   stage.classList.add('gather');
-  cards.forEach((c,i)=>{const [k,dr]=GATHER[slotOf[i]],t=SLOTS[k];c.classList.remove('wrap');
-    c.style.transitionDelay=(Math.abs(slotOf[i]-2.5)*70|0)+'ms';
+  cards.forEach((c,i)=>{const k=slotOf[i],[g,dr]=GATHER[k],t=SLOTS[g];c.classList.toggle('off',k<0||k>5);
+    c.style.transitionDelay=(Math.abs(k-2.5)*70|0)+'ms';
     c.style.transform=`translate(${t.x-CW/2}px,${t.y-CH/2}px) rotate(${t.r+dr}deg) scale(${t.w/CW},${t.h/CH})`});
 }
-function scatter(){stage.classList.remove('gather');cards.forEach((c,i)=>{c.style.transitionDelay=(i*60)+'ms';c.style.transform=fanT(slotOf[i])})}
-// 자동 스와이프: 한 칸씩 왼쪽으로, 맨 왼쪽 사진은 사라졌다가 오른쪽 끝에서 다시 등장 (새 사진으로 바뀌기도 함)
+function scatter(){stage.classList.remove('gather');cards.forEach((c,i)=>{setSlot(c,slotOf[i]);c.style.transitionDelay=(i*50)+'ms'})}
+// 자동 회전: 모두 오른쪽으로 한 칸씩 이어서 이동. 오른쪽 끝으로 나간 사진은 새 사진으로 바뀌어 왼쪽 밖에서 대기
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
-function swipe(){
+function step(){
   if(reduceMotion||document.hidden||!$('home').classList.contains('on')||stage.classList.contains('gather'))return;
   cards.forEach((c,i)=>{
-    if(slotOf[i]===0){ // 왼쪽 끝 → 오른쪽 끝으로 몰래 이동
-      c.classList.add('wrap');
-      setTimeout(()=>{if(stage.classList.contains('gather'))return;
-        const shown=cards.map(k=>k.querySelector('img').getAttribute('src')),fresh=pool.filter(p=>!shown.includes(p));
-        if(fresh.length)c.querySelector('img').src=fresh[poolNext++%fresh.length];
-        c.style.transition='none';slotOf[i]=5;c.style.transform=fanT(5);c.style.zIndex=FAN[5].z;void c.offsetWidth;
-        c.style.transition='';c.classList.remove('wrap')},500);
-    }else{slotOf[i]-=1;c.style.transitionDelay='0ms';c.style.transform=fanT(slotOf[i]);c.style.zIndex=FAN[slotOf[i]].z}
+    if(slotOf[i]===6){ // 오른쪽 밖 → 왼쪽 밖으로 몰래 이동하며 새 사진으로 교체
+      const shown=cards.map(k=>k.querySelector('img').getAttribute('src')),fresh=pool.filter(p=>!shown.includes(p));
+      if(fresh.length)c.querySelector('img').src=fresh[poolNext++%fresh.length];
+      slotOf[i]=-1;setSlot(c,-1,false);
+    }
   });
+  requestAnimationFrame(()=>cards.forEach((c,i)=>{slotOf[i]+=1;setSlot(c,slotOf[i])}));
 }
-setInterval(swipe,3600);
+setInterval(step,3400);
 let starting=false;
 async function start(){
   if(starting)return;starting=true;
@@ -376,11 +375,11 @@ function goHome(){
 }
 $('homeBtn').onclick=goHome;$('histHome').onclick=goHome;
 // 사진 6장이 떠다니고, 내가 찾은 Bubbi가 생기면 돌아가며 섞여 나타남
-const pool=['home/p4.jpg','home/p1.jpg','home/p5.jpg','home/p2.jpg','home/p3.jpg','home/p6.jpg'];
+const pool=['home/p4.jpg','home/p1.jpg','home/p5.jpg','home/p2.jpg','home/p3.jpg','home/p6.jpg','home/p7.jpg','home/p8.jpg','home/p9.jpg','home/p10.jpg','home/p11.jpg','home/p12.jpg'];
 let poolNext=0;
 function thumbOf(canvas){const c=mk(400,500),x=c.getContext('2d');x.drawImage(canvas,M+S*.1,M,S*.8,S,0,0,400,500);return c.toDataURL('image/jpeg',.85)}
 function addToGallery(){
-  const url=thumbOf(out);pool.unshift(url);if(pool.length>12)pool.pop();
+  const url=thumbOf(out);pool.unshift(url);if(pool.length>20)pool.pop();
   const top=cards.find((_,i)=>slotOf[i]===3);if(top)top.querySelector('img').src=url; // 가운데 카드에 방금 찾은 Bubbi
 }
 
