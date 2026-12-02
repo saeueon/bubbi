@@ -6,7 +6,8 @@
 <title>Find Bubbi</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
 /*
 VOICE: 조용하고 담백 — 넓은 여백, 굵은 타이틀 하나.
@@ -28,7 +29,16 @@ button:focus-visible,.lens:focus-visible{outline:3px solid var(--ink2);outline-o
 @keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
 /* ---------- 홈 ---------- */
-#home{min-height:calc(100dvh - 56px);align-items:center;justify-content:center;gap:0;padding-bottom:48px}
+#home{min-height:calc(100dvh - 56px);align-items:stretch;gap:0}
+.home-top,.home-foot{display:flex;justify-content:space-between;align-items:center;font:500 13px/1.2 Inter,sans-serif;color:#6B6B6B}
+.home-top b{font-weight:600;color:#161616}
+.home-mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 0 28px}
+.home-foot{padding-top:8px}
+.desc{margin:14px 0 0;text-align:center;font:400 14.5px/1.6 Pretendard,'Noto Sans KR',sans-serif;letter-spacing:-0.01em;color:#2E2E2E;text-wrap:balance;word-break:keep-all}
+.steps{margin-top:22px;width:100%;max-width:342px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.steps div{padding-top:10px;border-top:2px solid #161616;display:flex;flex-direction:column;gap:4px}
+.steps b{font:700 12px/1 Inter,sans-serif;color:#161616}
+.steps span{font:500 13px/1.4 'Noto Sans KR',sans-serif;color:#2E2E2E}
 .stage-wrap{width:100%;height:calc(330px*var(--s));display:flex;justify-content:center}
 .stage{position:relative;width:320px;height:330px;flex:none;transform:scale(var(--s));transform-origin:top center}
 .gray{position:absolute;background:#E2E2E2;border-radius:15px}
@@ -56,10 +66,10 @@ button:focus-visible,.lens:focus-visible{outline:3px solid var(--ink2);outline-o
 @keyframes spin{to{transform:rotate(360deg)}}
 .stage.gather .fglass{animation:gulp .7s .95s var(--ease) both}
 @keyframes gulp{0%{transform:none}40%{transform:translateY(4px) scaleY(.97)}100%{transform:none}}
-.title{margin:40px 0 0;font:800 clamp(36px,10.6vw,46px)/1.15 'Noto Sans KR',Inter,sans-serif;letter-spacing:-0.045em;color:var(--ink);text-align:center}
-.link{margin-top:-3px;min-height:44px;padding:0 12px;border:0;background:none;color:#6E6E6E;font:500 15px/1 Inter,'Noto Sans KR',sans-serif;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
+.title{margin:36px 0 0;font:900 clamp(36px,10.6vw,46px)/1.12 'Noto Sans KR',Inter,sans-serif;letter-spacing:-0.045em;color:#161616;text-align:center}
+.link{margin-top:6px;min-height:44px;padding:0 12px;border:0;background:none;color:#6E6E6E;font:500 15px/1 Inter,'Noto Sans KR',sans-serif;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
 .link:active{color:var(--ink)}
-.cta{margin-top:15px;width:100%;max-width:320px;height:56px;border:0;border-radius:999px;background:#1C1C1C;color:#fff;font-weight:700;font-size:16px;
+.cta{margin-top:26px;width:100%;max-width:320px;height:56px;border:0;border-radius:999px;background:#1C1C1C;color:#fff;font-weight:700;font-size:16px;
   display:flex;align-items:center;justify-content:center;text-align:center;transition:opacity .3s,transform .15s}
 .cta:active{transform:scale(.98)}
 .cta:disabled{opacity:.55;cursor:default}
@@ -98,8 +108,8 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .note{font-size:13px;color:var(--mute);margin:14px 16px 0;text-align:center;min-height:20px}
 .actions{position:fixed;left:50%;bottom:0;z-index:5;width:100%;max-width:440px;display:grid;grid-template-columns:1fr 1fr;gap:8px;
   padding:16px 24px max(20px,env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(244,244,244,0),var(--bg) 30%);
-  transform:translate(-50%,110%);transition:transform .45s var(--ease);pointer-events:none}
-.actions.show{transform:translate(-50%,0);pointer-events:auto}
+  transform:translate(-50%,110%);transition:transform .45s var(--ease),visibility 0s .45s;pointer-events:none;visibility:hidden}
+.actions.show{transform:translate(-50%,0);pointer-events:auto;visibility:visible;transition:transform .45s var(--ease),visibility 0s}
 .actions button:disabled{opacity:.45;cursor:default}
 #camera{padding-bottom:110px}
 .actions button{height:52px;border-radius:16px;border:1px solid var(--line);background:var(--body);color:var(--ink2);font-size:15px;font-weight:600}
@@ -141,6 +151,8 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 <main>
   <!-- 홈 -->
   <section class="view on" id="home" aria-label="홈">
+    <div class="home-top"><b>Find BUBBI</b><span>Wind Polaroid Camera</span></div>
+    <div class="home-mid">
     <div class="stage-wrap">
       <div class="stage" id="stage">
         <div class="fshadow"></div>
@@ -161,8 +173,16 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
       </div>
     </div>
     <h1 class="title">나만의 바람 찾기</h1>
-    <button class="link" id="toHistory">BUBBI 히스토리</button>
+    <p class="desc">BUBBI는 우리의 움직임을 함께하는 바람이에요.<br>눈에는 보이지 않지만 늘 곁에서 머리카락을 흔들고 옷자락을 감싸요.<br>사진을 찍어 그 순간 나와 함께한 BUBBI를 찾아보세요.</p>
+    <div class="steps" aria-label="참여 방법">
+      <div><b>01</b><span>촬영하기</span></div>
+      <div><b>02</b><span>까만 사진이<br>현상되길 기다리기</span></div>
+      <div><b>03</b><span>떠오른 BUBBI<br>저장하기</span></div>
+    </div>
     <button class="cta" id="start"><span id="startLabel">촬영하기</span></button>
+    <button class="link" id="toHistory">BUBBI 히스토리</button>
+    </div>
+    <div class="home-foot"><span>장새연</span><span>© 2026 BUBBI</span></div>
   </section>
 
   <!-- 카메라 -->
@@ -177,7 +197,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
       <div class="slot"></div>
     </section>
     <div class="tray empty" id="tray"><div class="print" id="print"><canvas id="out" width="1080" height="1320"></canvas></div></div>
-    <p class="note" id="note">렌즈를 눌러 Bubbi를 찾아보세요.</p>
+    <p class="note" id="note">렌즈를 눌러 BUBBI를 찾아보세요.</p>
     <p class="status" id="status" role="status"></p>
   </section>
 
@@ -188,9 +208,9 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
       <span class="brand">BUBBI 히스토리</span>
       <span class="count" id="histCount"></span>
     </div>
-    <p class="hist-lead">내가 찾은 Bubbi들이 이 기기에 모여요.</p>
+    <p class="hist-lead">내가 찾은 BUBBI들이 이 기기에 모여요.</p>
     <div class="grid" id="grid"></div>
-    <div class="empty" id="empty"><p>아직 찾은 Bubbi가 없어요.</p><button class="cta" id="histStart">촬영하기</button></div>
+    <div class="empty" id="empty"><p>아직 찾은 BUBBI가 없어요.</p><button class="cta" id="histStart">촬영하기</button></div>
   </section>
 </main>
 
@@ -199,9 +219,9 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
   <button id="save" class="primary">저장하기</button>
 </div>
 
-<div class="viewer" id="viewer" role="dialog" aria-label="Bubbi 사진">
+<div class="viewer" id="viewer" role="dialog" aria-label="BUBBI 사진">
   <button class="home-btn vclose" id="viewClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="#1C1C1C" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-  <img id="viewImg" alt="찾은 Bubbi 사진">
+  <img id="viewImg" alt="찾은 BUBBI 사진">
   <p class="vdate" id="viewDate"></p>
   <div class="vbtns"><button id="viewDel" class="danger">삭제</button><button id="viewSave" class="primary">저장하기</button></div>
 </div>

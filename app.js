@@ -238,7 +238,7 @@ function drawFrame(){
   ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
   ctx.fillStyle='#FFFFFF';ctx.fillRect(0,0,W,H);
   ctx.fillStyle='#9A9A9A';ctx.font='500 26px Inter,"Noto Sans KR",sans-serif';ctx.textBaseline='middle';
-  ctx.textAlign='left';ctx.fillText('Bubbi · wind',M+4,H-130);
+  ctx.textAlign='left';ctx.fillText('BUBBI · wind',M+4,H-130);
   const d=new Date(),p=v=>String(v).padStart(2,'0');
   ctx.textAlign='right';ctx.fillText(`${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())}`,W-M-4,H-130);
   ctx.drawImage(st.pc,M,M);ctx.fillStyle='rgba(8,10,14,.32)';ctx.fillRect(M,M,S,S);
@@ -295,7 +295,7 @@ async function analyze(){
   const m=await detect(st.pc);await texReady;if(my!==job)return;
   st.mask=m?prepMask(m):null;
   st.wind=composeWind();st.windAt=performance.now();
-  note(st.mask?'Bubbi를 찾았어요.':'대상을 찾지 못해 바람만 지나갔어요.');
+  note(st.mask?'BUBBI를 찾았어요.':'대상을 찾지 못해 바람만 지나갔어요.');
 }
 const tray=$('tray'),printEl=$('print');
 function eject(){tray.classList.remove('empty');printEl.classList.remove('eject','retract');void printEl.offsetWidth;printEl.classList.add('eject')}
@@ -327,7 +327,7 @@ function openCamera(){picking=true;$('shot').value='';$('shot').click()}
 $('retake').onclick=async()=>{
   openCamera(); // 다시 찍기도 바로 휴대폰 카메라
   job++;cancelAnimationFrame(anim);developing=false;showActions(false);$('status').textContent='';
-  await retract();$('lensLabel').hidden=false;note('렌즈를 눌러 Bubbi를 찾아보세요.');
+  await retract();$('lensLabel').hidden=false;note('렌즈를 눌러 BUBBI를 찾아보세요.');
 };
 
 /* ---------- 홈: 떠다니는 사진 → 폴더로 모이기 → 카메라 ---------- */
@@ -369,7 +369,7 @@ setInterval(step,3400);
 let starting=false;
 function resetStart(){$('start').disabled=false;$('startLabel').textContent='촬영하기';$('farrow').classList.remove('busy');starting=false}
 function enterCamera(){showView('camera');tray.classList.add('empty');showActions(false);$('lensLabel').hidden=false;$('status').textContent='';
-  note('렌즈를 눌러 Bubbi를 찾아보세요.');resetStart()}
+  note('렌즈를 눌러 BUBBI를 찾아보세요.');resetStart()}
 function start(){
   if(starting)return;starting=true;
   openCamera(); // 누르는 즉시 휴대폰 카메라 (사진들은 뒤에서 폴더로 모임)
@@ -415,7 +415,7 @@ async function renderHistory(){
   $('empty').classList.toggle('on',!list.length);
   for(const r of list){const u=URL.createObjectURL(r.blob);urls.push(u);
     const b=document.createElement('button');b.className='hitem';
-    const im=document.createElement('img');im.src=u;im.alt='찾은 Bubbi';im.loading='lazy';
+    const im=document.createElement('img');im.src=u;im.alt='찾은 BUBBI';im.loading='lazy';
     const sp=document.createElement('span');sp.textContent=fmt(r.date);
     b.append(im,sp);b.onclick=()=>openViewer(r,u);grid.appendChild(b)}
 }
