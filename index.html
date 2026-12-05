@@ -10,13 +10,13 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
 /*
-VOICE: 조용하고 담백 — 넓은 여백, 굵은 타이틀 하나.
-IDEA: 반투명 유리 폴더 뒤로 '바람을 찍은' 폴라로이드들이 천천히 떠다닌다. 촬영하기 → 사진들이 폴더로 모이고 카메라가 열린다.
-PICTURE: CSS 유리 폴더 + 실제 바람 합성 사진 5장.
-COLOUR and TYPE: #F4F4F4 바탕, #2A2A2A 잉크, 흰 유리. Inter + Noto Sans KR.
-LAYOUT: 한 컬럼 — 폴더 무대, 타이틀, 연도 알약, 촬영하기.
+VOICE: 에디토리얼 포스터 — 거대한 굵은 글자, 작은 본문.
+IDEA: 바람 사진이 계단형 픽셀 조각으로 잘려 글자 사이를 채운다. 사진은 픽셀 단위로 바뀌고, 촬영하기를 누르면 픽셀로 흩어진다.
+PICTURE: 실제 바람 합성 사진 2장(순환), 그레인, 별 마크.
+COLOUR and TYPE: #EFEFED 종이, #0A0A0A 잉크. Pretendard + Inter.
+LAYOUT: 360 단위 포스터(24px 그리드) + 단계·촬영하기.
 */
-:root{--bg:#F4F4F4;--ink:#2A2A2A;--ink2:#0A0A0A;--mute:#7A7A7A;--line:#E3E3E3;--body:#FFFFFF;--soft:#F5F5F5;--s:1;
+:root{--bg:#EFEFED;--ink:#2A2A2A;--ink2:#0A0A0A;--mute:#7A7A7A;--line:#E3E3E3;--body:#FFFFFF;--soft:#F5F5F5;--s:1;
   --ease:cubic-bezier(.65,0,.25,1)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -28,51 +28,33 @@ button:focus-visible,.lens:focus-visible{outline:3px solid var(--ink2);outline-o
 .view.on{display:flex;flex-direction:column;animation:viewIn .5s var(--ease) both}
 @keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
-/* ---------- 홈 ---------- */
-#home{min-height:calc(100dvh - 56px);align-items:stretch;gap:0}
-.home-top,.home-foot{display:flex;justify-content:space-between;align-items:center;font:500 13px/1.2 Inter,sans-serif;color:#6B6B6B}
-.home-top b{font-weight:600;color:#161616}
-.home-mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 0 28px}
-.home-foot{padding-top:8px}
-.desc{margin:14px 0 0;text-align:center;font:400 14.5px/1.6 Pretendard,'Noto Sans KR',sans-serif;letter-spacing:-0.01em;color:#2E2E2E;text-wrap:balance;word-break:keep-all}
-.steps{margin-top:22px;width:100%;max-width:342px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.steps div{padding-top:10px;border-top:2px solid #161616;display:flex;flex-direction:column;gap:4px}
-.steps b{font:700 12px/1 Inter,sans-serif;color:#161616}
-.steps span{font:500 13px/1.4 'Noto Sans KR',sans-serif;color:#2E2E2E}
-.stage-wrap{width:100%;height:calc(330px*var(--s));display:flex;justify-content:center}
-.stage{position:relative;width:320px;height:330px;flex:none;transform:scale(var(--s));transform-origin:top center}
-.gray{position:absolute;background:#E2E2E2;border-radius:15px}
-.fshadow{position:absolute;left:30px;top:286px;width:260px;height:46px;border-radius:50%;background:rgba(0,0,0,.16);filter:blur(18px)}
-.card{position:absolute;left:0;top:0;width:120px;height:166px;transform-origin:50% 50%;transition:transform 3.4s linear,opacity 3.4s linear;will-change:transform}
-.card.off{opacity:0}
-.stage.gather .card{transition:transform .95s var(--ease),opacity .45s ease}
-.card .in{width:100%;height:100%;padding:6px 6px 26px;background:#FDFDFD;border-radius:4px;box-shadow:0 10px 24px -8px rgba(0,0,0,.28),0 0 0 1px rgba(0,0,0,.03);
-  animation:bob var(--d,7s) ease-in-out var(--dl,0s) infinite alternate}
-.card img{display:block;width:100%;height:100%;object-fit:cover;border-radius:1px;background:#ddd;transition:opacity .7s ease}
-.card img.fade{opacity:0}
-@keyframes bob{0%{transform:translate(0,-7px) rotate(calc(var(--sw,3deg)*-1))}100%{transform:translate(0,7px) rotate(var(--sw,3deg))}}
-.stage.gather .card .in{animation:none}
-.fglass{position:absolute;z-index:10;left:10px;top:103px;width:300px;height:213px;
-  clip-path:path('M0,18 Q0,0 18,0 L118,0 C134,0 140,5 147,16 L156,30 C162,37 167,39 178,39 L282,39 Q300,39 300,57 L300,195 Q300,213 282,213 L18,213 Q0,213 0,195 Z');
-  background:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.30) 55%,rgba(255,255,255,.74) 100%);
-  -webkit-backdrop-filter:blur(16px) saturate(120%);backdrop-filter:blur(16px) saturate(120%);transition:transform .5s var(--ease)}
-.fglass .edge{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.flabel{position:absolute;left:22px;top:15px;font:600 12px/1 Inter,sans-serif;color:#fff;letter-spacing:-0.01em;text-shadow:0 1px 3px rgba(0,0,0,.18)}
-.farrow{position:absolute;right:16px;bottom:16px;width:52px;height:52px;border-radius:50%;border:4px solid #fff;background:#2B2B2B;display:grid;place-items:center;padding:0;
-  box-shadow:0 6px 14px -6px rgba(0,0,0,.4)}
-.farrow svg{width:24px;height:24px}
-.farrow.busy svg{display:none}
-.farrow.busy::after{content:"";width:20px;height:20px;border-radius:50%;border:2.5px solid rgba(255,255,255,.3);border-top-color:#fff;animation:spin .8s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-.stage.gather .fglass{animation:gulp .7s .95s var(--ease) both}
-@keyframes gulp{0%{transform:none}40%{transform:translateY(4px) scaleY(.97)}100%{transform:none}}
-.title{margin:36px 0 0;font:900 clamp(36px,10.6vw,46px)/1.12 'Noto Sans KR',Inter,sans-serif;letter-spacing:-0.045em;color:#161616;text-align:center}
-.link{margin-top:6px;min-height:44px;padding:0 12px;border:0;background:none;color:#6E6E6E;font:500 15px/1 Inter,'Noto Sans KR',sans-serif;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
-.link:active{color:var(--ink)}
-.cta{margin-top:26px;width:100%;max-width:320px;height:56px;border:0;border-radius:999px;background:#1C1C1C;color:#fff;font-weight:700;font-size:16px;
-  display:flex;align-items:center;justify-content:center;text-align:center;transition:opacity .3s,transform .15s}
-.cta:active{transform:scale(.98)}
+/* ---------- 홈 (에디토리얼 포스터) ---------- */
+#home{position:relative;min-height:calc(100dvh - 56px);align-items:stretch;gap:0}
+.poster{position:relative;margin:-8px -24px 0;height:calc(624px*var(--p))}
+.pz{position:absolute;left:0;top:0;width:360px;height:624px;transform:scale(var(--p));transform-origin:0 0}
+.blk{position:absolute}
+.cell{position:absolute;background-repeat:no-repeat;background-color:#D8D8D4;opacity:0;transition:opacity .22s steps(2,end);filter:contrast(1.06) saturate(.92)}
+.cell.on{opacity:1}
+.word{position:absolute;z-index:3;margin:0;padding:0 10px 4px;background:var(--bg);font:800 88px/1 Pretendard,'Noto Sans KR',sans-serif;letter-spacing:-0.06em;color:#0A0A0A;white-space:nowrap}
+.meta{position:absolute;z-index:3;margin:0;padding:6px 10px 8px;background:var(--bg);font:500 10.5px/1.35 Inter,Pretendard,sans-serif;letter-spacing:-0.01em;color:#161616}
+.para{position:absolute;z-index:3;margin:0;padding:6px 8px 8px;background:var(--bg);font:500 10.5px/1.42 Pretendard,'Noto Sans KR',sans-serif;letter-spacing:-0.02em;color:#161616;word-break:keep-all}
+.spark{position:absolute;z-index:4;width:22px;height:22px;margin:-11px 0 0 -11px;filter:drop-shadow(0 0 2px rgba(10,10,10,.35))}
+.cross{position:absolute;z-index:2;background:#161616;opacity:.7}
+.grain{position:absolute;inset:-48px -24px -56px;z-index:6;pointer-events:none;opacity:.16;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='1' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.home-low{display:flex;flex-direction:column;align-items:stretch;padding:28px 0 8px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.steps div{padding-top:10px;border-top:2px solid #0A0A0A;display:flex;flex-direction:column;gap:6px}
+.steps b{font:800 12px/1 Inter,sans-serif;color:#0A0A0A}
+.steps span{font:600 12.5px/1.4 Pretendard,'Noto Sans KR',sans-serif;letter-spacing:-0.02em;color:#161616}
+.cta{margin-top:28px;width:100%;height:58px;border:0;border-radius:0;background:#0A0A0A;color:#fff;font:700 16px/1 Pretendard,'Noto Sans KR',sans-serif;letter-spacing:-0.01em;
+  display:flex;align-items:center;justify-content:center;transition:opacity .3s,transform .15s}
+.cta:active{transform:scale(.985)}
 .cta:disabled{opacity:.55;cursor:default}
+.link{align-self:center;margin-top:6px;min-height:44px;padding:0 12px;border:0;background:none;color:#4A4A4A;font:500 14px/1 Pretendard,'Noto Sans KR',sans-serif;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
+.link:active{color:var(--ink)}
+.home-foot{display:flex;justify-content:space-between;align-items:center;padding-top:12px;font:500 12px/1.2 Inter,sans-serif;color:#6B6B6B}
+@keyframes spin{to{transform:rotate(360deg)}}
 
 /* ---------- 카메라 ---------- */
 #camera{gap:0;padding-top:4px}
@@ -144,43 +126,39 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .sheet img{max-width:min(420px,100%);max-height:72vh;box-shadow:0 24px 48px rgba(0,0,0,.4)}
 .sheet p{color:#fff;margin:0;font-size:15px;text-align:center}
 .sheet button{height:48px;border-radius:14px;background:#fff;color:#0A0A0A;border:0;min-width:160px;font-weight:500}
-@media (prefers-reduced-motion:reduce){.card .in,.print.eject,.print.retract,.stage.gather .fglass{animation:none}.card{transition-duration:.01s}}
+@media (prefers-reduced-motion:reduce){.print.eject,.print.retract{animation:none}.cell{transition:none}}
 </style>
 </head>
 <body>
 <main>
   <!-- 홈 -->
   <section class="view on" id="home" aria-label="홈">
-    <div class="home-top"><b>Find BUBBI</b><span>Wind Polaroid Camera</span></div>
-    <div class="home-mid">
-    <div class="stage-wrap">
-      <div class="stage" id="stage">
-        <div class="fshadow"></div>
-        <div class="gray" style="left:4px;top:25px;width:80px;height:150px"></div>
-        <div class="gray" style="left:250px;top:43px;width:66px;height:140px"></div>
-        <div class="card" style="--d:8.4s;--dl:-1s"><div class="in"><img src="home/p4.jpg" alt=""></div></div>
-        <div class="card" style="--d:7.4s;--dl:-2s"><div class="in"><img src="home/p1.jpg" alt=""></div></div>
-        <div class="card" style="--d:6.8s;--dl:-3s"><div class="in"><img src="home/p5.jpg" alt=""></div></div>
-        <div class="card" style="--d:6.5s;--dl:-4s"><div class="in"><img src="home/p2.jpg" alt=""></div></div>
-        <div class="card" style="--d:7.8s;--dl:-5s"><div class="in"><img src="home/p3.jpg" alt=""></div></div>
-        <div class="card" style="--d:8.8s;--dl:-6s"><div class="in"><img src="home/p6.jpg" alt=""></div></div>
-        <div class="card" style="--d:7.1s;--dl:-7s"><div class="in"><img src="home/p7.jpg" alt=""></div></div>
-        <div class="fglass">
-          <svg class="edge" viewBox="0 0 300 213" aria-hidden="true"><path d="M0,18 Q0,0 18,0 L118,0 C134,0 140,5 147,16 L156,30 C162,37 167,39 178,39 L282,39 Q300,39 300,57 L300,195 Q300,213 282,213 L18,213 Q0,213 0,195 Z" fill="none" stroke="#fff" stroke-opacity=".95" stroke-width="3.5"/></svg>
-          <span class="flabel">Find BUBBI</span>
-          <button class="farrow" id="farrow" aria-label="촬영하기"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.6"/></svg></button>
-        </div>
+    <div class="grain" aria-hidden="true"></div>
+    <div class="poster" id="poster">
+      <div class="pz" id="pz">
+        <div id="blocks" aria-hidden="true"></div>
+        <h1 class="word" style="left:2px;top:6px" aria-label="나만의 바람 찾기">나만의</h1>
+        <p class="meta" style="left:250px;top:4px">Find BUBBI,<br>Wind Polaroid<br>Camera, 2026</p>
+        <p class="word" style="right:0;top:198px" aria-hidden="true">바람</p>
+        <p class="para" style="left:4px;top:246px;width:150px">BUBBI는 우리의 움직임을 함께하는 바람이에요.</p>
+        <p class="word" style="left:0;top:388px" aria-hidden="true">찾기</p>
+        <p class="para" style="left:240px;top:458px;width:120px">눈에는 보이지 않지만 늘 곁에서 머리카락을 흔들고 옷자락을 감싸요.</p>
+        <p class="para" style="left:0;top:530px;width:96px">사진을 찍어 그 순간 나와 함께한 BUBBI를 찾아보세요.</p>
+        <i class="cross" style="left:20px;top:296px;width:1px;height:58px"></i><i class="cross" style="left:8px;top:324px;width:25px;height:1px"></i>
+        <i class="cross" style="left:316px;top:540px;width:1px;height:70px"></i><i class="cross" style="left:303px;top:574px;width:27px;height:1px"></i>
+        <svg class="spark" style="left:44px;top:100px" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0-12C.8-3 3-.8 12 0 3 .8.8 3 0 12-.8 3-3 .8-12 0-3-.8-.8-3 0-12Z" fill="#0A0A0A"/></svg>
+        <svg class="spark" style="left:330px;top:330px" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0-12C.8-3 3-.8 12 0 3 .8.8 3 0 12-.8 3-3 .8-12 0-3-.8-.8-3 0-12Z" fill="#0A0A0A"/></svg>
+        <svg class="spark" style="left:268px;top:612px" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0-12C.8-3 3-.8 12 0 3 .8.8 3 0 12-.8 3-3 .8-12 0-3-.8-.8-3 0-12Z" fill="#0A0A0A"/></svg>
       </div>
     </div>
-    <h1 class="title">나만의 바람 찾기</h1>
-    <p class="desc">BUBBI는 우리의 움직임을 함께하는 바람이에요.<br>눈에는 보이지 않지만 늘 곁에서 머리카락을 흔들고 옷자락을 감싸요.<br>사진을 찍어 그 순간 나와 함께한 BUBBI를 찾아보세요.</p>
-    <div class="steps" aria-label="참여 방법">
-      <div><b>01</b><span>촬영하기</span></div>
-      <div><b>02</b><span>까만 사진이<br>현상되길 기다리기</span></div>
-      <div><b>03</b><span>떠오른 BUBBI<br>저장하기</span></div>
-    </div>
-    <button class="cta" id="start"><span id="startLabel">촬영하기</span></button>
-    <button class="link" id="toHistory">BUBBI 히스토리</button>
+    <div class="home-low">
+      <div class="steps" aria-label="참여 방법">
+        <div><b>01</b><span>촬영하기</span></div>
+        <div><b>02</b><span>까만 사진이<br>현상되길 기다리기</span></div>
+        <div><b>03</b><span>떠오른 BUBBI<br>저장하기</span></div>
+      </div>
+      <button class="cta" id="start"><span id="startLabel">촬영하기</span></button>
+      <button class="link" id="toHistory">BUBBI 히스토리</button>
     </div>
     <div class="home-foot"><span>장새연</span><span>© 2026 BUBBI</span></div>
   </section>

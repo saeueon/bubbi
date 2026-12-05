@@ -330,66 +330,75 @@ $('retake').onclick=async()=>{
   await retract();$('lensLabel').hidden=false;note('렌즈를 눌러 BUBBI를 찾아보세요.');
 };
 
-/* ---------- 홈: 떠다니는 사진 → 폴더로 모이기 → 카메라 ---------- */
-const stage=$('stage'),cards=[...stage.querySelectorAll('.card')];
-function fitStage(){const w=Math.min(innerWidth,460)-12;document.documentElement.style.setProperty('--s',Math.min(1,w/550).toFixed(3))}
+/* ---------- 홈: 계단형 픽셀 사진 블록 (24px 그리드) ---------- */
+const poster=$('poster');
+function fitStage(){document.documentElement.style.setProperty('--p',(poster.clientWidth/360).toFixed(4))}
 addEventListener('resize',fitStage);fitStage();
-// 부채꼴 자리 (Figma 배치 기준). -1과 6은 화면 밖 대기 자리 — 사진은 오른쪽으로 천천히 돌며 새 사진이 왼쪽에서 들어옴
-const FAN={'-1':{x:-262,y:262,s:.9,r:-36,z:0,o:0},0:{x:-150,y:206,s:1,r:-26,z:1},1:{x:-31,y:158,s:1.12,r:-16,z:2},2:{x:91,y:128,s:1.2,r:-6,z:3},
-           3:{x:229,y:128,s:1.2,r:6,z:4},4:{x:351,y:158,s:1.12,r:16,z:3},5:{x:470,y:206,s:1,r:26,z:2},6:{x:582,y:262,s:.9,r:36,z:1,o:0}};
-const CW=120,CH=166;let slotOf=cards.map((_,k)=>k<6?k:-1);
-const fanT=k=>{const f=FAN[k];return`translate(${f.x-CW/2}px,${f.y-CH/2}px) rotate(${f.r}deg) scale(${f.s})`};
-function setSlot(c,k,animate=true){if(!animate)c.style.transition='none';c.style.transitionDelay='0ms';c.style.transform=fanT(k);c.style.zIndex=FAN[k].z;
-  c.classList.toggle('off',FAN[k].o===0);if(!animate){void c.offsetWidth;c.style.transition=''}}
-cards.forEach((c,i)=>setSlot(c,slotOf[i],false));
-// 모였을 때: 큰 사진 3장이 폴더 위로 부채꼴로 꽂힘
-const SLOTS={L:{x:16,y:152,w:122,h:196,r:-15},C:{x:160,y:149,w:168,h:262,r:0},R:{x:292,y:152,w:122,h:196,r:12}};
-const GATHER={'-1':['L',-6],0:['L',-4],1:['L',0],2:['C',-3],3:['C',0],4:['R',0],5:['R',4],6:['R',6]};
-function gather(){
-  stage.classList.add('gather');
-  cards.forEach((c,i)=>{const k=slotOf[i],[g,dr]=GATHER[k],t=SLOTS[g];c.classList.toggle('off',k<0||k>5);
-    c.style.transitionDelay=(Math.abs(k-2.5)*70|0)+'ms';
-    c.style.transform=`translate(${t.x-CW/2}px,${t.y-CH/2}px) rotate(${t.r+dr}deg) scale(${t.w/CW},${t.h/CH})`});
+const U=24,BLOCKS=[
+  {img:'home/p4.jpg',rects:[[168,72,192,24],[96,96,264,48],[24,144,336,72],[0,168,24,48],[72,216,288,24],[144,240,216,24]]},
+  {img:'home/p2.jpg',rects:[[192,288,168,24],[48,312,312,48],[0,360,360,96],[24,456,216,72],[96,528,192,48],[144,576,96,24]]}];
+for(const b of BLOCKS){
+  const xs=b.rects.flatMap(r=>[r[0],r[0]+r[2]]),ys=b.rects.flatMap(r=>[r[1],r[1]+r[3]]);
+  b.x=Math.min(...xs);b.y=Math.min(...ys);b.w=Math.max(...xs)-b.x;b.h=Math.max(...ys)-b.y;
+  const el=document.createElement('div');el.className='blk';Object.assign(el.style,{left:b.x+'px',top:b.y+'px',width:b.w+'px',height:b.h+'px'});
+  const seen=new Set();b.cells=[];
+  // 사진 비율(4:5)을 블록에 cover로 맞춤
+  const sc=Math.max(b.w/400,b.h/500),bw=400*sc,bh=500*sc,ox=(b.w-bw)/2,oy=(b.h-bh)/2;
+  for(const[rx,ry,rw,rh]of b.rects)for(let y=ry;y<ry+rh;y+=U)for(let x=rx;x<rx+rw;x+=U){
+    const k=x+','+y;if(seen.has(k))continue;seen.add(k);
+    const c=document.createElement('i');c.className='cell';const cx=x-b.x,cy=y-b.y;
+    // 이웃 칸과 0.6px 겹쳐서 이음새가 보이지 않게
+    Object.assign(c.style,{left:cx+'px',top:cy+'px',width:(U+.6)+'px',height:(U+.6)+'px',backgroundSize:`${bw}px ${bh}px`,backgroundPosition:`${ox-cx}px ${oy-cy}px`,backgroundImage:`url("${b.img}")`});
+    c.cx=cx;c.cy=cy;el.appendChild(c);b.cells.push(c);
+  }
+  $('blocks').appendChild(el);
 }
-function scatter(){stage.classList.remove('gather');cards.forEach((c,i)=>{setSlot(c,slotOf[i]);c.style.transitionDelay=(i*50)+'ms'})}
-// 자동 회전: 모두 오른쪽으로 한 칸씩 이어서 이동. 오른쪽 끝으로 나간 사진은 새 사진으로 바뀌어 왼쪽 밖에서 대기
+const allCells=BLOCKS.flatMap(b=>b.cells);
+// 픽셀이 무작위로 하나씩 켜지고 꺼짐
+function pixels(on,span=700){allCells.forEach(c=>{c.style.transitionDelay=(Math.random()*span|0)+'ms';c.classList.toggle('on',on)})}
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
-function step(){
-  if(reduceMotion||document.hidden||!$('home').classList.contains('on')||stage.classList.contains('gather'))return;
-  cards.forEach((c,i)=>{
-    if(slotOf[i]===6){ // 오른쪽 밖 → 왼쪽 밖으로 몰래 이동하며 새 사진으로 교체
-      const shown=cards.map(k=>k.querySelector('img').getAttribute('src')),fresh=pool.filter(p=>!shown.includes(p));
-      if(fresh.length)c.querySelector('img').src=fresh[poolNext++%fresh.length];
-      slotOf[i]=-1;setSlot(c,-1,false);
-    }
-  });
-  requestAnimationFrame(()=>cards.forEach((c,i)=>{slotOf[i]+=1;setSlot(c,slotOf[i])}));
+let gathered=false;
+function gather(){gathered=true;pixels(false,450)}           // 촬영하기: 사진이 픽셀로 흩어짐
+function scatter(){gathered=false;pixels(true,800)}          // 홈으로 돌아오면 다시 픽셀로 채워짐
+requestAnimationFrame(()=>pixels(true,reduceMotion?0:900));
+// 사진 교체: 임의의 점에서 퍼져 나가는 픽셀 웨이브
+function swapImg(b,url){
+  const im=new Image();im.onload=()=>{
+    b.img=url;const sx=Math.random()*b.w,sy=Math.random()*b.h;
+    for(const c of b.cells){const d=Math.hypot(c.cx-sx,c.cy-sy);setTimeout(()=>{c.style.backgroundImage=`url("${url}")`},reduceMotion?0:d*2.4+Math.random()*120)}
+  };im.src=url;
 }
-setInterval(step,3400);
+let turn=0;
+function step(){
+  if(reduceMotion||document.hidden||gathered||!$('home').classList.contains('on'))return;
+  const b=BLOCKS[turn++%BLOCKS.length],shown=BLOCKS.map(k=>k.img),fresh=pool.filter(p=>!shown.includes(p));
+  if(fresh.length)swapImg(b,fresh[poolNext++%fresh.length]);
+}
+setInterval(step,3600);
 let starting=false;
-function resetStart(){$('start').disabled=false;$('startLabel').textContent='촬영하기';$('farrow').classList.remove('busy');starting=false}
+function resetStart(){$('start').disabled=false;$('startLabel').textContent='촬영하기';starting=false}
 function enterCamera(){showView('camera');tray.classList.add('empty');showActions(false);$('lensLabel').hidden=false;$('status').textContent='';
   note('렌즈를 눌러 BUBBI를 찾아보세요.');resetStart()}
 function start(){
   if(starting)return;starting=true;
   openCamera(); // 누르는 즉시 휴대폰 카메라 (사진들은 뒤에서 폴더로 모임)
-  $('start').disabled=true;$('startLabel').textContent='카메라 여는 중…';$('farrow').classList.add('busy');
-  gather();session().catch(()=>{}); // 대상 인식 모델도 미리 준비
+  $('start').disabled=true;$('startLabel').textContent='카메라 여는 중…';
+  gather();session().catch(()=>{}); // 사진은 픽셀로 흩어지고, 대상 인식 모델도 미리 준비
 }
-$('start').onclick=start;$('farrow').onclick=start;
+$('start').onclick=start;
 function showView(id){for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id===id);scrollTo(0,0)}
 function goHome(){
   job++;cancelAnimationFrame(anim);developing=false;showActions(false);
-  showView('home');requestAnimationFrame(()=>requestAnimationFrame(scatter));
+  showView('home');fitStage();requestAnimationFrame(()=>requestAnimationFrame(scatter));
 }
 $('homeBtn').onclick=goHome;$('histHome').onclick=goHome;
-// 사진 6장이 떠다니고, 내가 찾은 Bubbi가 생기면 돌아가며 섞여 나타남
+// 블록 사진이 돌아가며 바뀌고, 내가 찾은 Bubbi가 생기면 섞여 나타남
 const pool=['home/p4.jpg','home/p1.jpg','home/p5.jpg','home/p2.jpg','home/p3.jpg','home/p6.jpg','home/p7.jpg','home/p8.jpg','home/p9.jpg','home/p10.jpg','home/p11.jpg','home/p12.jpg'];
 let poolNext=0;
 function thumbOf(canvas){const c=mk(400,500),x=c.getContext('2d');x.drawImage(canvas,M+S*.1,M,S*.8,S,0,0,400,500);return c.toDataURL('image/jpeg',.85)}
 function addToGallery(){
   const url=thumbOf(out);pool.unshift(url);if(pool.length>20)pool.pop();
-  const top=cards.find((_,i)=>slotOf[i]===3);if(top)top.querySelector('img').src=url; // 가운데 카드에 방금 찾은 Bubbi
+  swapImg(BLOCKS[1],url); // 큰 블록에 방금 찾은 Bubbi
 }
 
 /* ---------- BUBBI 히스토리 (이 기기의 IndexedDB에 보관) ---------- */
