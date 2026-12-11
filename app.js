@@ -156,10 +156,13 @@ function stripVerts(s){ // 세그먼트별 [layer, 6정점] 목록
     let da=Math.abs(a1-a0);if(da>Math.PI)da=2*Math.PI-da;const R=(cum[i1]-cum[i0])/(da||1e-3);return Math.min(h,R*.8)});
   for(let it=0;it<3;it++)HW=HW.map((_,k)=>{let s_=0,c=0;for(let j=Math.max(0,k-5);j<=Math.min(n,k+5);j++){s_+=HW[j];c++}return Math.min(s_/c,HW[k]*1.6)});
   const fv=s.flip?1:0,res={back:[],front:[]};
-  const V=k=>{const u=cum[k]/L,hk=HW[k];return[[P[k][0]+N[k][0]*hk,P[k][1]+N[k][1]*hk,u,fv,s.alpha],[P[k][0]-N[k][0]*hk,P[k][1]-N[k][1]*hk,u,1-fv,s.alpha]]};
-  let prev=V(0);
-  for(let k=0;k<n;k++){const cur=V(k+1),lay=s.depth?(s.depth[k]<0?'back':'front'):(s.layer==='back'?'back':'front');
-    res[lay].push(...prev[0],...prev[1],...cur[0],...prev[1],...cur[1],...cur[0]);prev=cur}
+  // 양 끝은 서서히 사라지게, 앞↔뒤가 바뀌는 구간은 칼로 자르지 않고 두 층을 겹쳐 서서히 넘어가게
+  const fadeEnd=u=>Math.min(1,u*4)*Math.min(1,(1-u)*4);
+  const wF=k=>s.depth?sstep(-.35,.35,s.depth[Math.min(k,s.depth.length-1)]):(s.layer==='back'?0:1);
+  const V=(k,w)=>{const u=cum[k]/L,hk=HW[k],a=s.alpha*fadeEnd(u)*w;return[[P[k][0]+N[k][0]*hk,P[k][1]+N[k][1]*hk,u,fv,a],[P[k][0]-N[k][0]*hk,P[k][1]-N[k][1]*hk,u,1-fv,a]]};
+  for(const lay of ['back','front']){const wt=k=>lay==='front'?wF(k):1-wF(k);
+    let prev=V(0,wt(0));
+    for(let k=0;k<n;k++){const cur=V(k+1,wt(k+1));if(wt(k)>.001||wt(k+1)>.001)res[lay].push(...prev[0],...prev[1],...cur[0],...prev[1],...cur[1],...cur[0]);prev=cur}}
   return res;
 }
 function renderStreamsGL(streams,back,front){
@@ -182,9 +185,10 @@ function drawStream(s,back,front){ // WebGL이 없을 때의 대체 그리기
   for(let d=0;d<L;d+=ds){while(k<n-1&&cum[k+1]<d)k++;
     const f=(d-cum[k])/((cum[k+1]-cum[k])||1),x=P[k][0]+(P[k+1][0]-P[k][0])*f,y=P[k][1]+(P[k+1][1]-P[k][1])*f;
     const a0=P[Math.max(0,k-3)],a1=P[Math.min(n,k+3)],ang=Math.atan2(a1[1]-a0[1],a1[0]-a0[0]);
-    const c=s.depth?(s.depth[k]<0?back:front):(s.layer==='back'?back:front);c.globalAlpha=s.alpha;
-    c.setTransform(Math.cos(ang),Math.sin(ang),-Math.sin(ang),Math.cos(ang),x,y);if(s.flip)c.scale(1,-1);
-    c.drawImage(tex,d/L*tw,0,Math.max(1,ds/L*tw),th,0,-h/2,ds,h)}
+    const u=d/L,wf=s.depth?sstep(-.35,.35,s.depth[k]):(s.layer==='back'?0:1),fe=Math.min(1,u*4)*Math.min(1,(1-u)*4);
+    for(const[c,w]of[[back,1-wf],[front,wf]]){if(w<.001)continue;c.globalAlpha=s.alpha*fe*w;
+      c.setTransform(Math.cos(ang),Math.sin(ang),-Math.sin(ang),Math.cos(ang),x,y);if(s.flip)c.scale(1,-1);
+      c.drawImage(tex,d/L*tw,0,Math.max(1,ds/L*tw),th,0,-h/2,ds,h)}}
   back.setTransform(1,0,0,1,0,0);front.setTransform(1,0,0,1,0,0);
 }
 function buildStreams(){
@@ -233,12 +237,15 @@ function composeWind(){
   return w;
 }
 
+/* ---------- 찾은 BUBBI의 성격 (폴라로이드 아래 문구) ---------- */
+const TRAITS=['장난꾸러기','수줍은','다정한','호기심 많은','느긋한','신난','포근한','부지런한','말랑말랑한','씩씩한','새침한','졸린'];
+function pickTrait(found){return found?`${TRAITS[Math.random()*TRAITS.length|0]} BUBBI를 찾았어요`:'지나가던 BUBBI를 찾았어요'}
 /* ---------- 화면 ---------- */
 function drawFrame(){
   ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
   ctx.fillStyle='#FFFFFF';ctx.fillRect(0,0,W,H);
   ctx.fillStyle='#9A9A9A';ctx.font='500 26px Inter,"Noto Sans KR",sans-serif';ctx.textBaseline='middle';
-  ctx.textAlign='left';ctx.fillText('BUBBI · wind',M+4,H-130);
+  ctx.textAlign='left';ctx.font='500 26px Pretendard,Inter,"Noto Sans KR",sans-serif';ctx.fillText(st.trait||'BUBBI를 찾았어요',M+4,H-130);ctx.font='500 26px Inter,"Noto Sans KR",sans-serif';
   const d=new Date(),p=v=>String(v).padStart(2,'0');
   ctx.textAlign='right';ctx.fillText(`${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())}`,W-M-4,H-130);
   ctx.drawImage(st.pc,M,M);ctx.fillStyle='rgba(8,10,14,.32)';ctx.fillRect(M,M,S,S);
@@ -294,16 +301,19 @@ async function analyze(){
   await new Promise(r=>setTimeout(r,60));
   const m=await detect(st.pc);await texReady;if(my!==job)return;
   st.mask=m?prepMask(m):null;
+  st.trait=pickTrait(!!st.mask);
   st.wind=composeWind();st.windAt=performance.now();
   note(st.mask?'BUBBI를 찾았어요.':'대상을 찾지 못해 바람만 지나갔어요.');
 }
 const tray=$('tray'),printEl=$('print');
-function eject(){tray.classList.remove('empty');printEl.classList.remove('eject','retract');void printEl.offsetWidth;printEl.classList.add('eject')}
+// 화면 맨 위 바깥에서 출발하도록, 사진 자리의 화면 위 거리만큼 더 올려서 시작
+function eject(){$('lens').hidden=true;tray.classList.remove('empty');printEl.style.setProperty('--top',(tray.getBoundingClientRect().top+24)+'px');
+  printEl.classList.remove('eject','retract');void printEl.offsetWidth;printEl.classList.add('eject')}
 function retract(){return new Promise(r=>{if(tray.classList.contains('empty'))return r();
   printEl.classList.remove('eject');void printEl.offsetWidth;printEl.classList.add('retract');
-  setTimeout(()=>{tray.classList.add('empty');printEl.classList.remove('retract');r()},620)})}
+  setTimeout(()=>{tray.classList.add('empty');printEl.classList.remove('retract');$('lens').hidden=false;r()},620)})}
 
-/* ---------- 카메라: 렌즈를 누르면 폰 기본 카메라가 열림 ---------- */
+/* ---------- 촬영: 빈 자리를 누르면 폰 기본 카메라가 열림 ---------- */
 const lens=$('lens');
 function shoot(){if(developing)return;openCamera()}
 lens.addEventListener('click',()=>{if(!tray.classList.contains('empty'))return;shoot()});
@@ -312,7 +322,7 @@ $('shot').addEventListener('change',e=>{
   const f=e.target.files&&e.target.files[0];if(!f)return;
   const url=URL.createObjectURL(f),im=new Image();
   picking=false;
-  im.onload=()=>{st.pc=cropPhoto(im);st.seed=Math.random()*1e9|0;URL.revokeObjectURL(url);
+  im.onload=()=>{st.pc=cropPhoto(im);st.seed=Math.random()*1e9|0;st.trait=null;URL.revokeObjectURL(url);
     if(!$('camera').classList.contains('on'))enterCamera();
     $('lensLabel').hidden=true;analyze();$('status').textContent=''};
   im.onerror=()=>{$('status').textContent='사진을 불러오지 못했어요. 다시 찍어 주세요.'};
@@ -327,58 +337,203 @@ function openCamera(){picking=true;$('shot').value='';$('shot').click()}
 $('retake').onclick=async()=>{
   openCamera(); // 다시 찍기도 바로 휴대폰 카메라
   job++;cancelAnimationFrame(anim);developing=false;showActions(false);$('status').textContent='';
-  await retract();$('lensLabel').hidden=false;note('렌즈를 눌러 BUBBI를 찾아보세요.');
+  await retract();$('lensLabel').hidden=false;note('눌러서 BUBBI를 찾아보세요.');
 };
 
 /* ---------- 홈: 계단형 픽셀 사진 블록 (24px 그리드) ---------- */
-const poster=$('poster');
-function fitStage(){document.documentElement.style.setProperty('--p',(poster.clientWidth/360).toFixed(4))}
-addEventListener('resize',fitStage);fitStage();
-const U=24,BLOCKS=[
-  {img:'home/p4.jpg',rects:[[168,72,192,24],[96,96,264,48],[24,144,336,72],[0,168,24,48],[72,216,288,24],[144,240,216,24]]},
-  {img:'home/p2.jpg',rects:[[192,288,168,24],[48,312,312,48],[0,360,360,96],[24,456,216,72],[96,528,192,48],[144,576,96,24]]}];
-for(const b of BLOCKS){
-  const xs=b.rects.flatMap(r=>[r[0],r[0]+r[2]]),ys=b.rects.flatMap(r=>[r[1],r[1]+r[3]]);
-  b.x=Math.min(...xs);b.y=Math.min(...ys);b.w=Math.max(...xs)-b.x;b.h=Math.max(...ys)-b.y;
-  const el=document.createElement('div');el.className='blk';Object.assign(el.style,{left:b.x+'px',top:b.y+'px',width:b.w+'px',height:b.h+'px'});
-  const seen=new Set();b.cells=[];
-  // 사진 비율(4:5)을 블록에 cover로 맞춤
-  const sc=Math.max(b.w/400,b.h/500),bw=400*sc,bh=500*sc,ox=(b.w-bw)/2,oy=(b.h-bh)/2;
-  for(const[rx,ry,rw,rh]of b.rects)for(let y=ry;y<ry+rh;y+=U)for(let x=rx;x<rx+rw;x+=U){
-    const k=x+','+y;if(seen.has(k))continue;seen.add(k);
-    const c=document.createElement('i');c.className='cell';const cx=x-b.x,cy=y-b.y;
-    // 이웃 칸과 0.6px 겹쳐서 이음새가 보이지 않게
-    Object.assign(c.style,{left:cx+'px',top:cy+'px',width:(U+.6)+'px',height:(U+.6)+'px',backgroundSize:`${bw}px ${bh}px`,backgroundPosition:`${ox-cx}px ${oy-cy}px`,backgroundImage:`url("${b.img}")`});
-    c.cx=cx;c.cy=cy;el.appendChild(c);b.cells.push(c);
-  }
-  $('blocks').appendChild(el);
+// 피그마 'A3 포스터' 배치 (390 기준, 기본 높이 HP). 계단형 사진 마스크
+const HP=551.6,U=26;
+const HOME_IMGS=Array.from({length:60},(_,i)=>`home/w${String(i+1).padStart(2,'0')}.jpg`).sort(()=>Math.random()-.5);
+// 사진은 새로고침할 때만 무작위로 바뀜
+const BLOCKS=[
+  {img:HOME_IMGS[0],rects:[[182,83.56,208,26],[52,109.57,338,34.55],[0,138.41,390,90.32],[78,173.8,312,54.79]]},
+  {img:HOME_IMGS[1],rects:[[208,238.58,182,26],[51.92,304.65,338.08,29.02],[0,333.51,390,85.72],[78.38,416.71,311.62,134.97]]}]; // 아래 블록은 오른쪽 끝까지 사진으로 채움 (설명 상자만 덮음)];
+// 기기 화면에 맞춤: 포스터는 가로를 꽉 채우고, 남는 세로는 '사진만 보이는 구간'에 나눠 줘서 사진 영역을 넓힘.
+// 글자·상자·별·십자선 사이의 관계는 포스터와 그대로. 촬영하기 버튼은 항상 스크롤 없이 보임
+const rigidEls=[...document.querySelectorAll('#pz [data-y]')];
+let mapY=y=>y,revealed=false,lastExtra=-1;
+// 세로로 늘어날 때 고정되는 구간 (포스터 기준 좌표). 글자·상자·별·십자선이 있는 줄은 그대로 두고, 나머지 사진 구간만 늘림
+const RESERVED=[[5.56,109.56],[203.24,304.68],[360.12,419.27],[8.35,108.35],[21.35,47.35],[203.57,303.57],[371,410],[428.16,454.16],[476.08,541.08],[253.73,316.57],[284.06,285.14],[107.79,131.79]];
+function buildMap(extra){
+  for(const el of rigidEls)if(el.dataset.h)el.style.height=el.dataset.h+'px';
+  if(extra<=0){mapY=y=>y;return}
+  const m=[];for(const[a,b]of RESERVED.slice().sort((p,q)=>p[0]-q[0])){if(m.length&&a<=m[m.length-1][1])m[m.length-1][1]=Math.max(m[m.length-1][1],b);else m.push([a,b])}
+  const free=[];let cur=0;for(const[a,b]of m){if(a>cur)free.push([cur,a]);cur=Math.max(cur,b)}if(cur<HP)free.push([cur,HP]);
+  const F=free.reduce((s,[a,b])=>s+b-a,0)||1,g=1+extra/F;
+  mapY=y=>{let o=y;for(const[a,b]of free){if(y<=a)break;o+=(Math.min(y,b)-a)*(g-1)}return o};
 }
-const allCells=BLOCKS.flatMap(b=>b.cells);
-// 픽셀이 무작위로 하나씩 켜지고 꺼짐
-function pixels(on,span=700){allCells.forEach(c=>{c.style.transitionDelay=(Math.random()*span|0)+'ms';c.classList.toggle('on',on)})}
+function buildBlocks(){
+  $('blocks').innerHTML='';
+  for(const b of BLOCKS){
+    const R=b.rects.map(([x,y,w,h])=>[x,mapY(y),w,mapY(y+h)-mapY(y)]);
+    const xs=R.flatMap(r=>[r[0],r[0]+r[2]]),ys=R.flatMap(r=>[r[1],r[1]+r[3]]);
+    b.x=Math.min(...xs);b.y=Math.min(...ys);b.w=Math.max(...xs)-b.x;b.h=Math.max(...ys)-b.y;
+    const el=document.createElement('div');el.className='blk';Object.assign(el.style,{left:b.x+'px',top:b.y+'px',width:b.w+'px',height:b.h+'px',
+      clipPath:`path('${R.map(([x,y,w,h])=>`M${x-b.x},${y-b.y}h${w}v${h}h${-w}Z`).join('')}')`});
+    // 사진은 한 장으로 그리고 계단 모양으로 잘라냄 (칸 사이 이음새 없음)
+    const im=document.createElement('div');im.className='bimg';
+    Object.assign(im.style,{backgroundImage:`url("${b.img}")`,backgroundSize:'cover',backgroundPosition:'center'});
+    el.appendChild(im);
+    // 종이색 칸이 덮고 있다가 하나씩 사라지며 사진이 드러남
+    b.cells=[];
+    for(let y=b.y;y<b.y+b.h;y+=U)for(let x=b.x;x<b.x+b.w;x+=U){
+      if(!R.some(([rx,ry,rw,rh])=>x<rx+rw&&x+U>rx&&y<ry+rh&&y+U>ry))continue;
+      const c=document.createElement('i');c.className='cell'+(revealed&&!gathered?' on':'');
+      Object.assign(c.style,{left:(x-b.x-.5)+'px',top:(y-b.y-.5)+'px',width:(U+1)+'px',height:(U+1)+'px'});el.appendChild(c);b.cells.push(c);
+    }
+    $('blocks').appendChild(el);
+  }
+  allCells=BLOCKS.flatMap(b=>b.cells);
+}
+function fitStage(){const w=poster.clientWidth,h=poster.clientHeight;if(!w||!h)return;
+  let p=w/390,extra=h/p-HP;if(extra<0){p=h/HP;extra=0}
+  extra=Math.round(extra);const r=document.documentElement.style;
+  r.setProperty('--p',p.toFixed(4));r.setProperty('--px',((w-390*p)/2).toFixed(1)+'px');r.setProperty('--py','0px');r.setProperty('--ph',(HP+extra)+'px');
+  if(extra===lastExtra)return;lastExtra=extra;
+  buildMap(extra);for(const el of rigidEls){el.style.top=mapY(+el.dataset.y)+'px';if(el.dataset.h)el.style.height=el.dataset.h+'px'}buildBlocks();
+}
+let allCells=[],gathered=false;
+const poster=$('poster');
+addEventListener('resize',fitStage);
+(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{lastExtra=-1;fitStage()});
+fitStage();
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let gathered=false;
+// 픽셀이 무작위로 하나씩 켜지고 꺼짐
+function pixels(on,span=700){revealed=revealed||on;allCells.forEach(c=>{c.style.transitionDelay=(Math.random()*span|0)+'ms';c.classList.toggle('on',on)})}
 function gather(){gathered=true;pixels(false,450)}           // 촬영하기: 사진이 픽셀로 흩어짐
 function scatter(){gathered=false;pixels(true,800)}          // 홈으로 돌아오면 다시 픽셀로 채워짐
 requestAnimationFrame(()=>pixels(true,reduceMotion?0:900));
-// 사진 교체: 임의의 점에서 퍼져 나가는 픽셀 웨이브
-function swapImg(b,url){
-  const im=new Image();im.onload=()=>{
-    b.img=url;const sx=Math.random()*b.w,sy=Math.random()*b.h;
-    for(const c of b.cells){const d=Math.hypot(c.cx-sx,c.cy-sy);setTimeout(()=>{c.style.backgroundImage=`url("${url}")`},reduceMotion?0:d*2.4+Math.random()*120)}
-  };im.src=url;
-}
-let turn=0;
-function step(){
-  if(reduceMotion||document.hidden||gathered||!$('home').classList.contains('on'))return;
-  const b=BLOCKS[turn++%BLOCKS.length],shown=BLOCKS.map(k=>k.img),fresh=pool.filter(p=>!shown.includes(p));
-  if(fresh.length)swapImg(b,fresh[poolNext++%fresh.length]);
-}
-setInterval(step,3600);
+/* ---------- 홈: 화면 안팎을 자유롭게 날아다니는 바람 하나 ----------
+   깊이: 사진(맨 뒤) < 바람(뒤) < 글자 상자·촬영하기 버튼 < 바람(앞). 뒤로 지나갈 때는 상자에 가려짐 */
+(()=>{
+  const cv=$('wind'),x=cv.getContext('2d');
+  const mkc=()=>{const c=document.createElement('canvas');return[c,c.getContext('2d')]};
+  const [offB,oB]=mkc(),[offF,oF]=mkc();
+  let W=0,H=0,ML=0,R=.6;
+  function size(){const m=document.querySelector('main').getBoundingClientRect();W=m.width;H=innerHeight;ML=m.left;
+    Object.assign(cv.style,{left:ML+'px',width:W+'px',height:H+'px'});cv.width=offB.width=offF.width=W*R|0;cv.height=offB.height=offF.height=H*R|0}
+  addEventListener('resize',size);size();
+  let A=null,B=null;texReady.then(()=>{A=TEX.w6||TEX.w5;B=TEX.w2||TEX.w5||A});
+  const seed=Math.random()*100,rnd=(a,b)=>a+Math.random()*(b-a);
+  let px=-220,py=H*.3,ang=.15,trail=[],last=performance.now(),mode='go',goal=null,orbit=null,sinceWrap=0;
+  const ctaRect=()=>{const r=$('start').getBoundingClientRect();return{x:r.left-ML,y:r.top,w:r.width,h:r.height}};
+  function nextGoal(){
+    sinceWrap++;const r=Math.random();
+    if(sinceWrap>=2&&r<.45){mode='toCta';sinceWrap=0;const c=ctaRect();goal=[c.x+c.w*rnd(.1,.3),c.y-70];return}
+    mode='go';
+    if(r<.75)goal=[rnd(.08,.92)*W,rnd(.08,.8)*H];          // 화면 안 어딘가
+    else{const s=Math.random()<.5?-1:1;goal=[W/2+s*W*rnd(.8,1),rnd(.1,.9)*H]} // 화면 밖으로 잠깐 나감
+  }
+  nextGoal();
+  function move(t,dt){
+    const sp=.13*dt; // 항상 같은 속도
+    const turn=(want,limPerMs)=>{const d=Math.atan2(Math.sin(want-ang),Math.cos(want-ang)),lim=limPerMs*dt;ang+=Math.max(-lim,Math.min(lim,d))};
+    if(mode==='orbit'){ // 촬영하기 버튼 둘레의 타원을 따라가는 목표점을 쫓아가며 휘감기 (순간이동 없음)
+      const o=orbit,E=th=>[o.cx+o.rx*Math.cos(th),o.cy+o.ry*Math.sin(th)];
+      let c=E(o.th);for(let i=0;i<40&&Math.hypot(c[0]-px,c[1]-py)<70;i++){o.th+=o.dir*.05;c=E(o.th)} // 목표점은 항상 70px 앞
+      turn(Math.atan2(c[1]-py,c[0]-px),.0032);
+      px+=Math.cos(ang)*sp;py+=Math.sin(ang)*sp;
+      if(Math.abs(o.th-o.th0)>Math.PI*2.4)nextGoal();
+      return py>o.cy?1:-1; // 버튼 아래쪽을 지날 땐 앞, 위쪽은 뒤
+    }
+    turn(Math.atan2(goal[1]-py,goal[0]-px)+Math.sin(t*.0011+seed)*.55+Math.sin(t*.0029+seed*3)*.2,.0012); // S자로 흔들리며
+    px+=Math.cos(ang)*sp;py+=Math.sin(ang)*sp;
+    if(Math.hypot(goal[0]-px,goal[1]-py)<110){
+      if(mode==='toCta'){const r=ctaRect(),cx=r.x+r.w/2,cy=r.y+r.h/2,rx=r.w/2+26,ry=r.h/2+34,th=Math.atan2((py-cy)/ry,(px-cx)/rx);
+        orbit={cx,cy,rx,ry,th,th0:th,dir:Math.cos(ang)>0?1:-1};mode='orbit'}
+      else nextGoal();
+    }
+    return Math.sin(t*.00045+seed)+Math.sin(t*.0011+seed*1.7)*.5>0?1:-1; // 평소엔 앞뒤를 번갈아
+  }
+  function ribbon(img,P,cum,Lt,hb,alpha,t,ph){
+    const n=P.length-1,tw=img.width,th=img.height,ds=4;let k=0;
+    for(let d=0;d<Lt;d+=ds){while(k<n-1&&cum[k+1]<d)k++;
+      const o=P[k][2]>0?oF:oB;
+      const f=(d-cum[k])/((cum[k+1]-cum[k])||1),X=P[k][0]+(P[k+1][0]-P[k][0])*f,Y=P[k][1]+(P[k+1][1]-P[k][1])*f;
+      const a0=P[Math.max(0,k-4)],a1=P[Math.min(n,k+4)],a=Math.atan2(a1[1]-a0[1],a1[0]-a0[0]);
+      const u=d/Lt,hh=hb*(.3+.7*Math.sin(Math.PI*Math.min(1,u*1.1)))*(.85+.15*Math.sin(u*5+t*.0015+ph));
+      o.globalAlpha=alpha*Math.min(1,u*3)*Math.min(1,(1-u)*12);
+      o.setTransform(R*Math.cos(a),R*Math.sin(a),-R*Math.sin(a),R*Math.cos(a),R*X,R*Y);
+      o.drawImage(img,u*tw,0,Math.max(1,ds/Lt*tw),th,0,-hh/2,ds+1.5,hh)}
+  }
+  // WebGL: 리본을 끊김 없는 한 장의 메시로 휨 (조각 이어붙이기 대신)
+  let WG=null;
+  function wgl(){
+    if(WG!==null)return WG;WG=false;
+    try{const c=document.createElement('canvas'),gl=c.getContext('webgl',{premultipliedAlpha:true,preserveDrawingBuffer:true,alpha:true,antialias:true});if(!gl)return WG;
+      const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);return o};const pr=gl.createProgram();
+      gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 p;attribute vec3 q;uniform vec2 r;varying vec3 v;void main(){v=q;gl_Position=vec4(p.x/r.x*2.0-1.0,1.0-p.y/r.y*2.0,0.0,1.0);}'));
+      gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 v;uniform sampler2D t;void main(){gl_FragColor=texture2D(t,v.xy)*v.z;}'));
+      gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return WG;
+      gl.useProgram(pr);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+      const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+      const lp=gl.getAttribLocation(pr,'p'),lq=gl.getAttribLocation(pr,'q');gl.enableVertexAttribArray(lp);gl.enableVertexAttribArray(lq);
+      gl.vertexAttribPointer(lp,2,gl.FLOAT,false,20,0);gl.vertexAttribPointer(lq,3,gl.FLOAT,false,20,8);
+      const tx=img=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+        for(const[a,b]of[[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,a,b);return t};
+      WG={gl,c,tA:tx(A),tB:tx(B),ur:gl.getUniformLocation(pr,'r')};
+    }catch(e){WG=false}
+    return WG;
+  }
+  // 경로를 매끄럽게 다듬고, 곡률 반경보다 폭이 넓어지지 않게 해서 안쪽이 접히지 않도록
+  function mesh(T,hb,alpha,t,ph){
+    const m=T.length;const P=T.map((_,k)=>{let sx=0,sy=0,c=0;for(let j=Math.max(0,k-6);j<=Math.min(m-1,k+6);j++){sx+=T[j][0];sy+=T[j][1];c++}return[sx/c,sy/c,T[k][2]]});
+    const n=m-1,cum=[0];for(let k=1;k<=n;k++)cum.push(cum[k-1]+Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]));const L=cum[n]||1;
+    const N=P.map((_,k)=>{const a=P[Math.max(0,k-2)],b=P[Math.min(n,k+2)];let nx=-(b[1]-a[1]),ny=b[0]-a[0];const l=Math.hypot(nx,ny)||1;return[nx/l,ny/l]});
+    let HW=P.map((_,k)=>{const u=cum[k]/L;let h=hb/2*(.3+.7*Math.sin(Math.PI*Math.min(1,u*1.1)))*(.85+.15*Math.sin(u*5+t*.0015+ph));
+      const i0=Math.max(0,k-5),i1=Math.min(n,k+5),d0=N[i0],d1=N[i1];let da=Math.acos(Math.max(-1,Math.min(1,d0[0]*d1[0]+d0[1]*d1[1])));
+      const rad=(cum[i1]-cum[i0])/(da||1e-4);return Math.min(h,rad*.85)});
+    for(let it=0;it<3;it++)HW=HW.map((_,k)=>{let s=0,c=0;for(let j=Math.max(0,k-4);j<=Math.min(n,k+4);j++){s+=HW[j];c++}return Math.min(s/c,HW[k]*1.5)});
+    const V=k=>{const u=cum[k]/L,a=alpha*Math.min(1,u*3)*Math.min(1,(1-u)*12),h=HW[k];
+      return[[R*(P[k][0]+N[k][0]*h),R*(P[k][1]+N[k][1]*h),u,0,a],[R*(P[k][0]-N[k][0]*h),R*(P[k][1]-N[k][1]*h),u,1,a]]};
+    const out={b:[],f:[]};let pv=V(0);
+    for(let k=0;k<n;k++){const cv_=V(k+1),arr=P[k][2]>0?out.f:out.b;arr.push(...pv[0],...pv[1],...cv_[0],...pv[1],...cv_[1],...cv_[0]);pv=cv_}
+    return out;
+  }
+  function drawGL(T,HB,t){
+    const g=wgl();if(!g)return false;const{gl,c}=g;
+    if(c.width!==offB.width||c.height!==offB.height){c.width=offB.width;c.height=offB.height}
+    gl.viewport(0,0,c.width,c.height);gl.uniform2f(g.ur,c.width,c.height);
+    const mA=mesh(T,HB,1,t,0),mB=mesh(T,HB*.62,1,t,2);
+    for(const[lay,o]of[['b',oB],['f',oF]]){gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+      for(const[mm,tt]of[[mA,g.tA],[mB,g.tB]]){if(!mm[lay].length)continue;gl.bindTexture(gl.TEXTURE_2D,tt);
+        gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mm[lay]),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,mm[lay].length/5)}
+      o.drawImage(c,0,0)}
+    return true;
+  }
+  function soft(src){ // 연기처럼 부드럽게 + 밝은 종이 위에서도 보이는 옅은 그림자
+    x.globalAlpha=.3;x.filter=`blur(${14*R}px) brightness(0)`;x.drawImage(src,0,5*R);
+    x.globalAlpha=1;x.filter=`blur(${7*R}px)`;x.drawImage(src,0,0);
+    x.globalAlpha=1;x.filter=`blur(${2.2*R}px)`;x.drawImage(src,0,0);x.filter='none';
+  }
+  const boxes=()=>[...document.querySelectorAll('#pz .tbg,#start,#toHistory')].map(e=>{const r=e.getBoundingClientRect();return[r.left-ML,r.top,r.width,r.height]});
+  function frame(t){
+    requestAnimationFrame(frame);
+    const on=$('home').classList.contains('on')&&!document.hidden;cv.classList.toggle('on',on);
+    const dt=Math.min(50,t-last);last=t;if(!on||!A)return;
+    const dep=reduceMotion?1:move(t,dt);
+    const lp=trail[trail.length-1];if(!lp||Math.hypot(px-lp[0],py-lp[1])>3)trail.push([px,py,dep]);
+    const LEN=Math.min(700,W*1.7);
+    let L=0;for(let k=trail.length-1;k>0;k--){L+=Math.hypot(trail[k][0]-trail[k-1][0],trail[k][1]-trail[k-1][1]);if(L>LEN){trail.splice(0,k-1);break}}
+    x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);
+    const P=trail,n=P.length-1;if(n<8)return;
+    const cum=[0];for(let k=1;k<=n;k++)cum.push(cum[k-1]+Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]));
+    const Lt=cum[n],HB=Math.min(230,W*.6);
+    for(const o of [oB,oF]){o.setTransform(1,0,0,1,0,0);o.clearRect(0,0,offB.width,offB.height)}
+    if(!drawGL(P,HB,t)){ribbon(A,P,cum,Lt,HB,1,t,0);ribbon(B,P,cum,Lt,HB*.62,1,t,2)} // WebGL이 없으면 조각 방식으로
+    for(const o of [oB,oF]){o.setTransform(1,0,0,1,0,0);o.globalAlpha=1}
+    soft(offB);
+    // 뒤로 지나가는 부분은 글자 상자·버튼에 가려짐
+    x.globalCompositeOperation='destination-out';for(const[bx,by,bw,bh]of boxes())x.fillRect(bx*R,by*R,bw*R,bh*R);
+    x.globalCompositeOperation='source-over';
+    soft(offF);
+  }
+  requestAnimationFrame(frame);
+})();
 let starting=false;
 function resetStart(){$('start').disabled=false;$('startLabel').textContent='촬영하기';starting=false}
-function enterCamera(){showView('camera');tray.classList.add('empty');showActions(false);$('lensLabel').hidden=false;$('status').textContent='';
-  note('렌즈를 눌러 BUBBI를 찾아보세요.');resetStart()}
+function enterCamera(){showView('camera');tray.classList.add('empty');$('lens').hidden=false;showActions(false);$('lensLabel').hidden=false;$('status').textContent='';
+  note('눌러서 BUBBI를 찾아보세요.');resetStart()}
 function start(){
   if(starting)return;starting=true;
   openCamera(); // 누르는 즉시 휴대폰 카메라 (사진들은 뒤에서 폴더로 모임)
@@ -393,12 +548,11 @@ function goHome(){
 }
 $('homeBtn').onclick=goHome;$('histHome').onclick=goHome;
 // 블록 사진이 돌아가며 바뀌고, 내가 찾은 Bubbi가 생기면 섞여 나타남
-const pool=['home/p4.jpg','home/p1.jpg','home/p5.jpg','home/p2.jpg','home/p3.jpg','home/p6.jpg','home/p7.jpg','home/p8.jpg','home/p9.jpg','home/p10.jpg','home/p11.jpg','home/p12.jpg'];
+const pool=[...HOME_IMGS];
 let poolNext=0;
 function thumbOf(canvas){const c=mk(400,500),x=c.getContext('2d');x.drawImage(canvas,M+S*.1,M,S*.8,S,0,0,400,500);return c.toDataURL('image/jpeg',.85)}
 function addToGallery(){
   const url=thumbOf(out);pool.unshift(url);if(pool.length>20)pool.pop();
-  swapImg(BLOCKS[1],url); // 큰 블록에 방금 찾은 Bubbi
 }
 
 /* ---------- BUBBI 히스토리 (이 기기의 IndexedDB에 보관) ---------- */
@@ -411,7 +565,7 @@ const DB=(()=>{let p=null;
   return{add:r=>run('readwrite',s=>s.add(r)),all:()=>run('readonly',s=>s.getAll()),del:id=>run('readwrite',s=>s.delete(id))}})();
 function storeShot(){
   const thumb=thumbOf(out),found=!!st.mask;
-  out.toBlob(b=>{if(b)DB.add({blob:b,thumb,found,date:Date.now()}).catch(e=>console.warn('history',e))},'image/jpeg',.9);
+  out.toBlob(b=>{if(b)DB.add({blob:b,thumb,found,date:Date.now()}).then(()=>DB.all()).then(galBtn).catch(e=>console.warn('history',e))},'image/jpeg',.9);
 }
 const fmt=t=>{const d=new Date(t),p=v=>String(v).padStart(2,'0');return`${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
 let urls=[],viewing=null;
@@ -420,14 +574,29 @@ async function renderHistory(){
   let list=[];try{list=(await DB.all())||[]}catch(e){list=[]}
   list.sort((a,b)=>b.date-a.date);
   const grid=$('grid');grid.textContent='';
-  $('histCount').textContent=list.length?list.length+'장':'';
+  $('histCount').textContent=String(list.length).padStart(2,'0');galBtn(list);
   $('empty').classList.toggle('on',!list.length);
   for(const r of list){const u=URL.createObjectURL(r.blob);urls.push(u);
-    const b=document.createElement('button');b.className='hitem';
-    const im=document.createElement('img');im.src=u;im.alt='찾은 BUBBI';im.loading='lazy';
+    const it=document.createElement('div');it.className='hitem';
+    const ph=document.createElement('button');ph.className='hphoto';ph.setAttribute('aria-label','크게 보기');
+    const im=document.createElement('img');im.src=u;im.alt='찾은 BUBBI';im.loading='lazy';ph.append(im);ph.onclick=()=>openViewer(r,u);
+    // 사진 우상단 미트볼(⋯) 버튼 → 저장하기 / 삭제
+    const mb=document.createElement('button');mb.className='hmore';mb.setAttribute('aria-label','더보기');mb.setAttribute('aria-haspopup','menu');
+    mb.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM19 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" fill="#0A0A0A"/></svg>';
+    const mn=document.createElement('div');mn.className='hmenu';mn.setAttribute('role','menu');
+    const sv=document.createElement('button');sv.textContent='저장하기';sv.setAttribute('role','menuitem');
+    const dl=document.createElement('button');dl.textContent='삭제';dl.className='del';dl.setAttribute('role','menuitem');
+    sv.onclick=e=>{e.stopPropagation();closeMenus();saveBlob(r.blob,`bubbi-${stamp()}.jpg`)};
+    dl.onclick=async e=>{e.stopPropagation();
+      if(!dl.classList.contains('armed')){dl.classList.add('armed');dl.textContent='한 번 더 누르면 삭제';return}
+      try{await DB.del(r.id)}catch(err){}closeMenus();renderHistory()};
+    mn.append(sv,dl);
+    mb.onclick=e=>{e.stopPropagation();const open=it.classList.contains('menu');closeMenus();if(!open)it.classList.add('menu')};
     const sp=document.createElement('span');sp.textContent=fmt(r.date);
-    b.append(im,sp);b.onclick=()=>openViewer(r,u);grid.appendChild(b)}
+    it.append(ph,mb,mn,sp);grid.appendChild(it)}
 }
+function closeMenus(){for(const m of document.querySelectorAll('.hitem.menu')){m.classList.remove('menu');const d=m.querySelector('.del');d.classList.remove('armed');d.textContent='삭제'}}
+document.addEventListener('click',e=>{if(!e.target.closest('.hmenu'))closeMenus()});
 function openViewer(r,u){viewing=r;$('viewImg').src=u;$('viewDate').textContent=fmt(r.date);
   const d=$('viewDel');d.classList.remove('armed');d.textContent='삭제';$('viewer').classList.add('on')}
 $('viewClose').onclick=()=>{$('viewer').classList.remove('on');viewing=null};
@@ -436,7 +605,14 @@ $('viewDel').onclick=async()=>{const d=$('viewDel');
   try{await DB.del(viewing.id)}catch(e){}
   $('viewer').classList.remove('on');viewing=null;renderHistory()};
 $('viewSave').onclick=()=>{if(viewing)saveBlob(viewing.blob,`bubbi-${stamp()}.jpg`)};
-$('toHistory').onclick=()=>{showView('history');renderHistory()};
+// 갤러리 열기: 홈 버튼과 촬영 화면 오른쪽 위 링크
+function openGallery(){job++;cancelAnimationFrame(anim);developing=false;showActions(false);showView('history');renderHistory()}
+$('toHistory').onclick=openGallery;$('camGallery').onclick=openGallery;$('histGallery').onclick=()=>scrollTo({top:0,behavior:'smooth'});
+// 홈 갤러리 버튼: 가장 최근 사진 + 장수
+function galBtn(list){list=(list||[]).slice().sort((a,b)=>b.date-a.date);const t=$('galThumb'),c=$('galCount'),ic=$('galIcon');
+  if(list.length&&list[0].thumb){t.src=list[0].thumb;t.hidden=false;ic.hidden=true;c.textContent=list.length>99?'99+':list.length;c.hidden=false}
+  else{t.hidden=true;ic.hidden=false;c.hidden=true}}
+DB.all().then(galBtn).catch(()=>{});
 $('histStart').onclick=()=>{showView('home');start()};
 // 지난 Bubbi들도 홈의 떠다니는 사진에 섞기
 DB.all().then(list=>{(list||[]).sort((a,b)=>b.date-a.date).slice(0,6).reverse().forEach(r=>{if(r.thumb)pool.unshift(r.thumb)})}).catch(()=>{});
@@ -463,5 +639,4 @@ $('save').onclick=()=>{
 $('close').onclick=()=>$('sheet').classList.remove('on');
 
 /* ---------- 시작 ---------- */
-if(window.claude&&window.claude.use)window.claude.use('downloads').then(n=>{dl=n}).catch(()=>{dl=null});
 }
