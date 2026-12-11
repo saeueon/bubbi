@@ -275,7 +275,7 @@ function drawFrame(){
   ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
   ctx.fillStyle='#FFFFFF';ctx.fillRect(0,0,W,H);
   ctx.fillStyle='#9A9A9A';ctx.font='500 26px Inter,"Noto Sans KR",sans-serif';ctx.textBaseline='middle';
-  ctx.textAlign='left';ctx.font='500 26px Pretendard,Inter,"Noto Sans KR",sans-serif';if(st.reveal&&st.trait)ctx.fillText(`${st.trait} BUBBI를 찾았어요`,M+4,H-130);ctx.font='500 26px Inter,"Noto Sans KR",sans-serif';
+  ctx.textAlign='left';ctx.font='500 26px Pretendard,Inter,"Noto Sans KR",sans-serif';if(st.reveal&&st.trait)ctx.fillText(`${st.trait} BUBBI`,M+4,H-130);ctx.font='500 26px Inter,"Noto Sans KR",sans-serif';
   const d=new Date(),p=v=>String(v).padStart(2,'0');
   ctx.textAlign='right';ctx.fillText(`${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())}`,W-M-4,H-130);
   ctx.drawImage(st.pc,M,M);ctx.fillStyle='rgba(8,10,14,.32)';ctx.fillRect(M,M,S,S);
@@ -598,7 +598,7 @@ function start(){
 }
 $('start').onclick=start;
 function showView(id){for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id===id);scrollTo(0,0)}
-function goHome(){
+function goHome(){hideToast();
   job++;cancelAnimationFrame(anim);developing=false;showActions(false);
   showView('home');fitStage();requestAnimationFrame(()=>requestAnimationFrame(scatter));
 }
@@ -638,7 +638,7 @@ async function renderHistory(){
     const im=document.createElement('img');im.src=u;im.alt='찾은 BUBBI';im.loading='lazy';ph.append(im);ph.onclick=()=>openViewer(r,u);
     // 사진 우상단 미트볼(⋯) 버튼 → 저장하기 / 삭제
     const mb=document.createElement('button');mb.className='hmore';mb.setAttribute('aria-label','더보기');mb.setAttribute('aria-haspopup','menu');
-    mb.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM19 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" fill="#0A0A0A"/></svg>';
+    mb.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM19 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" fill="#FFFFFF"/></svg>';
     const mn=document.createElement('div');mn.className='hmenu';mn.setAttribute('role','menu');
     const sv=document.createElement('button');sv.textContent='저장하기';sv.setAttribute('role','menuitem');
     const dl=document.createElement('button');dl.textContent='삭제';dl.className='del';dl.setAttribute('role','menuitem');
@@ -662,7 +662,7 @@ $('viewDel').onclick=async()=>{const d=$('viewDel');
   $('viewer').classList.remove('on');viewing=null;renderHistory()};
 $('viewSave').onclick=()=>{if(viewing)saveBlob(viewing.blob,`bubbi-${stamp()}.jpg`)};
 // 갤러리 열기: 홈 버튼과 촬영 화면 오른쪽 위 링크
-function openGallery(){job++;cancelAnimationFrame(anim);developing=false;showActions(false);showView('history');renderHistory()}
+function openGallery(){hideToast();job++;cancelAnimationFrame(anim);developing=false;showActions(false);showView('history');renderHistory()}
 $('toHistory').onclick=openGallery;$('camGallery').onclick=openGallery;$('histGallery').onclick=()=>scrollTo({top:0,behavior:'smooth'});
 // 홈 갤러리 버튼: 가장 최근 사진 + 장수
 function galBtn(list){list=(list||[]).slice().sort((a,b)=>b.date-a.date);const t=$('galThumb'),c=$('galCount'),ic=$('galIcon');

@@ -115,11 +115,11 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .hphoto{display:block;width:100%;padding:0;border:0;background:none}
 .hmore{position:absolute;top:13px;right:13px;z-index:2;width:18px;height:18px;padding:0;border:0;background:none;display:grid;place-items:center}
 .hmore::before{content:'';position:absolute;inset:-13px} /* 터치 영역 44px */
-.hmore svg{width:18px;height:18px;display:block}
+.hmore svg{width:18px;height:18px;display:block;filter:drop-shadow(0 0 2px rgba(0,0,0,.45))}
 .hmore:active{transform:scale(.92)}
-.hmenu{position:absolute;top:38px;right:6px;z-index:3;min-width:132px;display:none;flex-direction:column;background:#fff;box-shadow:0 12px 28px -10px rgba(0,0,0,.35),0 0 0 1px rgba(0,0,0,.06)}
+.hmenu{position:absolute;top:38px;right:6px;z-index:3;width:160px;display:none;flex-direction:column;background:#fff;box-shadow:0 12px 28px -10px rgba(0,0,0,.35),0 0 0 1px rgba(0,0,0,.06)}
 .hitem.menu .hmenu{display:flex;animation:viewIn .18s var(--ease) both}
-.hmenu button{height:44px;padding:0 14px;border:0;background:none;text-align:left;font:600 14px/1 Pretendard,'Noto Sans KR',sans-serif;letter-spacing:-0.01em;color:#0A0A0A}
+.hmenu button{white-space:nowrap;height:44px;padding:0 14px;border:0;background:none;text-align:left;font:600 14px/1 Pretendard,'Noto Sans KR',sans-serif;letter-spacing:-0.01em;color:#0A0A0A}
 .hmenu button+button{border-top:1px solid #EDEDEB}
 .hmenu button:active{background:#F5F5F3}
 .hmenu .del{color:#C8322B}
