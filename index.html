@@ -43,6 +43,14 @@ button:focus-visible,.lens:focus-visible{outline:3px solid var(--ink2);outline-o
 .para{position:absolute;z-index:4;margin:0;padding:0;font:500 10px/1.3 Pretendard,'Noto Sans KR',sans-serif;letter-spacing:-0.02em;color:#161616;white-space:pre}
 #wind{position:fixed;left:0;top:0;width:100%;height:100%;z-index:5;pointer-events:none;opacity:0;transition:opacity .6s}
 #wind.on{opacity:1}
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:20;pointer-events:none;display:none}
+#fx.on{display:block}
+.toast{position:fixed;left:50%;top:42%;z-index:21;transform:translate(-50%,-50%) scale(.9);opacity:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:8px;
+  padding:20px 24px;background:#0A0A0A;color:#fff;text-align:center;transition:opacity .35s,transform .45s cubic-bezier(.2,1.4,.4,1);max-width:calc(100% - 48px)}
+.toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.toast .t-kicker{font:800 11px/1 Inter,sans-serif;letter-spacing:-0.01em;color:#FFC93C}
+.toast b{font:700 18px/1.3 Pretendard,'Noto Sans KR',sans-serif;letter-spacing:-0.02em;word-break:keep-all}
+.toast .t-count{font:600 11px/1 Inter,sans-serif;color:#9A9A9A}
 .spark{position:absolute;z-index:5;width:23.83px;height:23.83px;margin:-11.92px 0 0 -11.92px;filter:drop-shadow(0 0 2px rgba(10,10,10,.35))}
 .cross{position:absolute;z-index:5;background:#161616;opacity:.7}
 .grain{position:absolute;inset:-48px -24px -32px;z-index:6;pointer-events:none;opacity:.16;mix-blend-mode:multiply;
@@ -143,6 +151,8 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 </head>
 <body>
 <canvas id="wind" aria-hidden="true"></canvas>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="t-kicker">NEW BUBBI</span><b id="toastName"></b><span class="t-count" id="toastCount"></span></div>
 <main>
   <!-- 홈 -->
   <section class="view on" id="home" aria-label="홈">

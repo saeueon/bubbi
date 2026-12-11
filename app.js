@@ -95,8 +95,24 @@ function prepMask(mm){
   for(let i=0;i<R*R;i++){id.data[i*4]=id.data[i*4+1]=id.data[i*4+2]=255;id.data[i*4+3]=255*sstep(.3,.65,mm.data[i])}
   ox.putImageData(id,0,0);
   const edge=[];for(let i=0;i<G*G;i++)if(m1[i]>.3&&m1[i]<.7)edge.push(i);
-  return {m1,m2,gx,gy,cx,cy,sx:Math.sqrt(vx/sw),sy:Math.sqrt(vy/sw),occ,edge};
+  // 대상의 자세·동작 추정: 주축(몸이 뻗은 방향)과, 실루엣이 한쪽으로 끌리는 비대칭(머리카락·옷자락이 날리는 쪽 = 움직임의 뒤쪽)
+  let cxx=0,cyy=0,cxy=0;for(let y=0;y<G;y++)for(let x=0;x<G;x++)if(raw[y*G+x]>.5){const dx=(x+.5)*C-cx,dy=(y+.5)*C-cy;cxx+=dx*dx;cyy+=dy*dy;cxy+=dx*dy}
+  cxx/=sw;cyy/=sw;cxy/=sw;const th=.5*Math.atan2(2*cxy,cxx-cyy),tr=cxx+cyy,dt=Math.sqrt(((cxx-cyy)/2)**2+cxy*cxy);
+  const l1=tr/2+dt,l2=Math.max(1,tr/2-dt),ax=[Math.cos(th),Math.sin(th)],bx=[-ax[1],ax[0]];
+  let s3a=0,s3b=0;for(let y=0;y<G;y++)for(let x=0;x<G;x++)if(raw[y*G+x]>.5){const dx=(x+.5)*C-cx,dy=(y+.5)*C-cy,pa=dx*ax[0]+dy*ax[1],pb=dx*bx[0]+dy*bx[1];s3a+=pa**3;s3b+=pb**3}
+  const ska=s3a/sw/Math.pow(l1,1.5),skb=s3b/sw/Math.pow(l2,1.5);
+  return {m1,m2,gx,gy,cx,cy,sx:Math.sqrt(vx/sw),sy:Math.sqrt(vy/sw),occ,edge,ax,bx,l1,l2,ska,skb,elong:Math.sqrt(l1/l2)};
 }
+// 움직임 방향: 꼬리(비대칭이 늘어진 쪽)의 반대. 뚜렷하지 않으면 몸의 옆 방향 중 화면에 빈 공간이 많은 쪽
+function motionDir(mk_){
+  let mx=-(mk_.ska*mk_.ax[0]+mk_.skb*mk_.bx[0]),my=-(mk_.ska*mk_.ax[1]+mk_.skb*mk_.bx[1]);
+  if(Math.hypot(mx,my)<.18){const toC=[S/2-mk_.cx,S/2-mk_.cy],b=mk_.bx,sgn=(toC[0]*b[0]+toC[1]*b[1])>=0?1:-1;mx=b[0]*sgn;my=b[1]*sgn}
+  return Math.atan2(my,mx);
+}
+// 주축 위치 t에서 몸의 단면 (중심, 반폭)
+function slice(mk_,t){const a=mk_.ax,b=mk_.bx;let lo=null,hi=null;
+  for(let s=-S*.7;s<=S*.7;s+=6){const x=mk_.cx+a[0]*t+b[0]*s,y=mk_.cy+a[1]*t+b[1]*s;if(x<0||y<0||x>=S||y>=S)continue;if(samp(mk_.m1,x,y)>.45){if(lo===null)lo=s;hi=s}}
+  return lo===null?null:[(lo+hi)/2,(hi-lo)/2]}
 function samp(a,x,y){const fx=clamp(x/C-.5,0,G-1.001),fy=clamp(y/C-.5,0,G-1.001),xi=fx|0,yi=fy|0,u=fx-xi,v=fy-yi,i=yi*G+xi;
   return a[i]*(1-u)*(1-v)+a[i+1]*u*(1-v)+a[i+G]*(1-u)*v+a[i+G+1]*u*v}
 
@@ -200,24 +216,34 @@ function buildStreams(){
     const x=S/2-wx*S*.62+px*off,y=S/2-wy*S*.62+py*off;
     out_.push({...base(),pts:trace(x,y,230),h:(wmin+rng()*(wmax-wmin))*3,alpha,layer,tex:['w5','w6','w2'][(rng()*3)|0]})}};
   if(mk_){
-    // 1) 물체에 달라붙어 흐르는 바람: 바람을 맞는 쪽 윤곽에서 출발
-    const up=mk_.edge.filter(i=>{const nx=mk_.gx[i],ny=mk_.gy[i],l=Math.hypot(nx,ny)||1;return(nx*wx+ny*wy)/l>.25});
-    const upper=up.filter(i=>((i/G|0)+.5)*C<mk_.cy+mk_.sy*.2),pool=upper.length>15?upper:up.length>20?up:mk_.edge;
-    for(let i=0;i<2&&pool.length;i++){const e=pool[(rng()*pool.length)|0],ex=(e%G+.5)*C,ey=((e/G|0)+.5)*C,back_=70+rng()*130;
-      out_.push({...base(),pts:trace(ex-wx*back_,ey-wy*back_,170),h:150+rng()*90,alpha:.85,layer:'front',tex:['w2','w6','w3'][i%3]})}
-    // 2) 물체를 휘감는 바람: 앞은 보이고 뒤는 물체에 가려짐
-    const sg=wx>=0?1:-1,vdir=rng()<.5?1:-1,hy=clamp(mk_.sy*.6,40,S*.25);
-    const row=y=>{const r=clamp((y/C)|0,0,G-1);let l=-1,rr=-1;for(let x=0;x<G;x++)if(mk_.m1[r*G+x]>.45){if(l<0)l=x;rr=x}
-      return l<0?null:[(l+rr+1)/2*C,(rr-l+1)/2*C]};
-    const turns=.55+rng()*.35,u0=rng()*Math.PI*2,pts=[],depth=[];let pc_=mk_.cx,pr=clamp(mk_.sx*1.6,60,S*.42);
-    for(let j=0;j<=110;j++){const u=j/110,a=u0+sg*u*turns*Math.PI*2,y0=mk_.cy+vdir*(.5-u)*2*hy*.8,rw=row(y0);
-      if(rw){pc_+=(rw[0]-pc_)*.06;pr+=(clamp(rw[1]+30,60,S*.45)-pr)*.06}
-      const rn=pr*(1+(vnoise(u*3+9,4.2)-.5)*.35);pts.push([pc_+Math.cos(a)*rn,y0+Math.sin(a)*rn*.55]);depth.push(Math.sin(a))}
-    const last=pts[pts.length-1],tail=trace(last[0],last[1],80).slice(1);
-    for(const p of tail){pts.push(p);depth.push(1)}
-    out_.push({...base(),pts:smooth(pts,3),depth,h:140+rng()*70,alpha:.85,tex:rng()<.5?'w1':'w3'});
-    // 3) 뒤쪽을 지나는 옅은 바람
-    free(1,50,80,.7,'back');
+    // 대상의 동작을 따라: 바람은 움직이는 방향으로 흐르고, 몸이 뻗은 축을 따라 나선으로 휘감음
+    st.dir=motionDir(mk_)+(rng()-.5)*.25;const wx2=Math.cos(st.dir),wy2=Math.sin(st.dir);
+    const a=mk_.ax,b=mk_.bx;
+    // 주축 위 몸의 범위
+    let tmin=1e9,tmax=-1e9;for(let t=-S;t<=S;t+=8){if(slice(mk_,t)){tmin=Math.min(tmin,t);tmax=Math.max(tmax,t)}}
+    if(tmin>tmax){tmin=-mk_.sy;tmax=mk_.sy}
+    const L=Math.max(tmax-tmin,S*.22),meanW=Math.max(44,Math.sqrt(mk_.l2)*1.6);
+    // 움직임 쪽 끝에서 시작해 뒤쪽 끝으로 감아 내려가며 꼬리가 됨
+    const fwd=(wx2*a[0]+wy2*a[1])>=0?1:-1,tA=fwd>0?tmax:tmin,tB=fwd>0?tmin:tmax;
+    const turns=clamp(L/(meanW*2.6),.9,2)*(0.9+rng()*.2),sg=rng()<.5?1:-1;
+    const helix=(phase,rs,hgt,alpha,tex)=>{const pts=[],depth=[];let cOff=0,rad=meanW;const N=150;
+      for(let k=0;k<=N;k++){const u=k/N,t=tA+(tB-tA)*u,sl=slice(mk_,clamp(t,tmin,tmax));
+        if(sl){cOff+=(sl[0]-cOff)*.18;rad+=(clamp(Math.max(sl[1]*rs+22,meanW*.8),56,S*.46)-rad)*.14}
+        const ang=phase+sg*u*turns*Math.PI*2,r=rad*(1+(vnoise(u*3+phase,5.1)-.5)*.25);
+        const ox=Math.cos(ang)*r,oz=Math.sin(ang);
+        pts.push([mk_.cx+a[0]*t+b[0]*(cOff+ox)+a[0]*oz*r*.22,mk_.cy+a[1]*t+b[1]*(cOff+ox)+a[1]*oz*r*.22]);depth.push(oz)}
+      // 다 감은 뒤에는 움직임 방향으로 흘러나감
+      const last=pts[pts.length-1];for(const p of trace(last[0],last[1],70).slice(1)){pts.push(p);depth.push(1)}
+      out_.push({...base(),pts:smooth(pts,3),depth,h:hgt,alpha,tex})};
+    const ph=rng()*Math.PI*2;
+    helix(ph,1.15,150+rng()*60,.9,rng()<.5?'w1':'w3');
+    if(mk_.elong>1.35||L>S*.35)helix(ph+Math.PI*(.8+rng()*.4),1.35,100+rng()*40,.75,'w6');
+    // 몸에 달라붙어 뒤로 날리는 바람: 움직임 반대편(뒤) 윤곽에서 시작해 실루엣을 타고 흐름
+    const back_=mk_.edge.filter(i=>{const nx=mk_.gx[i],ny=mk_.gy[i],l=Math.hypot(nx,ny)||1;return(nx*wx2+ny*wy2)/l>.3});
+    const pool=back_.length>15?back_:mk_.edge;
+    for(let i=0;i<2&&pool.length;i++){const e=pool[(rng()*pool.length)|0],ex=(e%G+.5)*C,ey=((e/G|0)+.5)*C,bk=60+rng()*110;
+      out_.push({...base(),pts:trace(ex-wx2*bk,ey-wy2*bk,170),h:110+rng()*70,alpha:.8,layer:'front',tex:['w2','w5'][i%2]})}
+    free(1,50,80,.6,'back');
   }else free(3,60,100,.9,'back');
   return out_;
 }
@@ -239,13 +265,17 @@ function composeWind(){
 
 /* ---------- 찾은 BUBBI의 성격 (폴라로이드 아래 문구) ---------- */
 const TRAITS=['장난꾸러기','수줍은','다정한','호기심 많은','느긋한','신난','포근한','부지런한','말랑말랑한','씩씩한','새침한','졸린'];
-function pickTrait(found){return found?`${TRAITS[Math.random()*TRAITS.length|0]} BUBBI를 찾았어요`:'지나가던 BUBBI를 찾았어요'}
+function pickTrait(found){return found?TRAITS[Math.random()*TRAITS.length|0]:'지나가던'}
+// 지금까지 발견한 BUBBI 성격 (이 휴대폰에 저장)
+const SEEN_KEY='bubbi.traits';
+function seenTraits(){try{return JSON.parse(localStorage.getItem(SEEN_KEY)||'[]')}catch(e){return[]}}
+function markSeen(t){const s=seenTraits();if(s.includes(t))return false;s.push(t);try{localStorage.setItem(SEEN_KEY,JSON.stringify(s))}catch(e){}return true}
 /* ---------- 화면 ---------- */
 function drawFrame(){
   ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
   ctx.fillStyle='#FFFFFF';ctx.fillRect(0,0,W,H);
   ctx.fillStyle='#9A9A9A';ctx.font='500 26px Inter,"Noto Sans KR",sans-serif';ctx.textBaseline='middle';
-  ctx.textAlign='left';ctx.font='500 26px Pretendard,Inter,"Noto Sans KR",sans-serif';ctx.fillText(st.trait||'BUBBI를 찾았어요',M+4,H-130);ctx.font='500 26px Inter,"Noto Sans KR",sans-serif';
+  ctx.textAlign='left';ctx.font='500 26px Pretendard,Inter,"Noto Sans KR",sans-serif';if(st.reveal&&st.trait)ctx.fillText(`${st.trait} BUBBI를 찾았어요`,M+4,H-130);ctx.font='500 26px Inter,"Noto Sans KR",sans-serif';
   const d=new Date(),p=v=>String(v).padStart(2,'0');
   ctx.textAlign='right';ctx.fillText(`${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())}`,W-M-4,H-130);
   ctx.drawImage(st.pc,M,M);ctx.fillStyle='rgba(8,10,14,.32)';ctx.fillRect(M,M,S,S);
@@ -292,18 +322,44 @@ function develop(){
     if(st.wind)p=Math.min(1,p+dt/dur);
     drawDev(p,now);
     if(p<1)anim=requestAnimationFrame(tick);
-    else{developing=false;drawFrame();drawWind(1);showActions(true);addToGallery();storeShot()}};
+    else{developing=false;st.reveal=true;drawFrame();drawWind(1);showActions(true);addToGallery();storeShot();announce()}};
   drawDev(0,last);anim=requestAnimationFrame(tick);
 }
 async function analyze(){
-  const my=++job;st.wind=null;st.mask=null;st.windAt=0;
+  const my=++job;st.wind=null;st.mask=null;st.windAt=0;st.reveal=false;hideToast();
   eject();develop();note('현상 중…');
   await new Promise(r=>setTimeout(r,60));
   const m=await detect(st.pc);await texReady;if(my!==job)return;
   st.mask=m?prepMask(m):null;
   st.trait=pickTrait(!!st.mask);
   st.wind=composeWind();st.windAt=performance.now();
-  note(st.mask?'BUBBI를 찾았어요.':'대상을 찾지 못해 바람만 지나갔어요.');
+  // 어떤 BUBBI인지는 사진이 완전히 현상된 뒤에 공개
+}
+/* ---------- 현상 완료: 결과 공개 + 새로운 BUBBI면 축하 불꽃 ---------- */
+function announce(){
+  const t=st.trait||'지나가던',isNew=markSeen(t);
+  note(`${t} BUBBI를 ${isNew?'발견했어요.':'찾았어요.'}`);
+  if(isNew){showToast(t);fireworks()}
+}
+function showToast(t){const el=$('toast');$('toastName').textContent=`${t} BUBBI를 발견했어요.`;$('toastCount').textContent=`${seenTraits().length} / ${TRAITS.length+1}`;
+  el.classList.remove('on');void el.offsetWidth;el.classList.add('on');clearTimeout(showToast.t);showToast.t=setTimeout(hideToast,4200)}
+function hideToast(){$('toast').classList.remove('on')}
+function fireworks(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const cv=$('fx'),x=cv.getContext('2d'),dpr=Math.min(2,devicePixelRatio||1),W=innerWidth,H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cv.classList.add('on');
+  const COL=['#0A0A0A','#FFC93C','#4D8DFF','#FF6B6B','#2BC48A','#FFFFFF'],ps=[];
+  const r=$('print').getBoundingClientRect(),bursts=[[r.left+r.width*.25,r.top+r.height*.3,0],[r.left+r.width*.78,r.top+r.height*.22,260],[r.left+r.width*.5,r.top+r.height*.08,520],[r.left+r.width*.15,r.top+r.height*.6,780],[r.left+r.width*.85,r.top+r.height*.55,980]];
+  const t0=performance.now();let fired=0;
+  function burst(cx,cy){const n=46,c1=COL[Math.random()*COL.length|0],c2=COL[Math.random()*COL.length|0];
+    for(let i=0;i<n;i++){const a=i/n*Math.PI*2+Math.random()*.2,s=2.2+Math.random()*3.2;ps.push({x:cx,y:cy,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,c:i%2?c1:c2,w:2+Math.random()*2.5,star:Math.random()<.25})}}
+  function f(now){const t=now-t0;while(fired<bursts.length&&t>=bursts[fired][2]){burst(bursts[fired][0],bursts[fired][1]);fired++}
+    x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+    for(const p of ps){p.vx*=.97;p.vy=p.vy*.97+.07;p.x+=p.vx;p.y+=p.vy;p.life-=.011;if(p.life<=0)continue;
+      x.globalAlpha=Math.min(1,p.life*1.6);x.fillStyle=p.c;x.strokeStyle='rgba(10,10,10,.25)';x.lineWidth=.6;
+      if(p.star){x.save();x.translate(p.x,p.y);x.rotate(p.life*6);x.beginPath();for(let k=0;k<4;k++){x.rotate(Math.PI/2);x.moveTo(0,0);x.quadraticCurveTo(1.2,-1.2,0,-p.w*2.4);x.quadraticCurveTo(-1.2,-1.2,0,0)}x.fill();x.restore()}
+      else{x.beginPath();x.arc(p.x,p.y,p.w,0,Math.PI*2);x.fill();if(p.c==='#FFFFFF')x.stroke()}}
+    if(t<3200)requestAnimationFrame(f);else{x.clearRect(0,0,W,H);cv.classList.remove('on')}}
+  requestAnimationFrame(f);
 }
 const tray=$('tray'),printEl=$('print');
 // 화면 맨 위 바깥에서 출발하도록, 사진 자리의 화면 위 거리만큼 더 올려서 시작
@@ -334,7 +390,7 @@ function pickCancelled(){if(!picking)return;picking=false;if($('home').classList
 $('shot').addEventListener('cancel',pickCancelled);
 addEventListener('focus',()=>{if(picking)setTimeout(()=>{if(picking&&!($('shot').files&&$('shot').files.length))pickCancelled()},1500)});
 function openCamera(){picking=true;$('shot').value='';$('shot').click()}
-$('retake').onclick=async()=>{
+$('retake').onclick=async()=>{hideToast();
   openCamera(); // 다시 찍기도 바로 휴대폰 카메라
   job++;cancelAnimationFrame(anim);developing=false;showActions(false);$('status').textContent='';
   await retract();$('lensLabel').hidden=false;note('눌러서 BUBBI를 찾아보세요.');
