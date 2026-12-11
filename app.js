@@ -345,7 +345,7 @@ function showToast(t){const el=$('toast');$('toastName').textContent=`${t} BUBBI
   el.classList.remove('on');void el.offsetWidth;el.classList.add('on');clearTimeout(showToast.t);showToast.t=setTimeout(hideToast,4200)}
 function hideToast(){$('toast').classList.remove('on')}
 function fireworks(){
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  // 축하 불꽃은 작품의 핵심 연출이라 '동작 줄이기' 설정과 관계없이 보여줌
   const cv=$('fx'),x=cv.getContext('2d'),dpr=Math.min(2,devicePixelRatio||1),W=innerWidth,H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cv.classList.add('on');
   const COL=['#0A0A0A','#FFC93C','#4D8DFF','#FF6B6B','#2BC48A','#FFFFFF'],ps=[];
   const r=$('print').getBoundingClientRect(),bursts=[[r.left+r.width*.25,r.top+r.height*.3,0],[r.left+r.width*.78,r.top+r.height*.22,260],[r.left+r.width*.5,r.top+r.height*.08,520],[r.left+r.width*.15,r.top+r.height*.6,780],[r.left+r.width*.85,r.top+r.height*.55,980]];
